@@ -60,3 +60,9 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 - Handy quer halten wie einen Controller: linker Stick laufen (je weiter vorn, desto schneller, ganz vorn rennen), rechter Stick umsehen, dazwischen Benutzen, Lampe, Ducken. Laptop: W A S D, Maus, E Benutzen (halten im Spind), F Lampe, Umschalt Rennen, C Ducken, Q Spind verlassen.
 - Die Saurier sind durchgehende, mit Knochen bewegte Modelle mit Beinen per inverser Kinematik.
 - `check.html` prüft, ob ein Browser WebRTC und WebGL 2 kann.
+
+## Härtetest
+
+- Ein rotes Quadrat muss durch zehn Level voller blauer Punkte ins grüne Ziel. Vorher alle gelben Münzen einsammeln. Grüne Streifen in der Mitte sind Kontrollpunkte.
+- Todeszähler, Fortschritt und bestes Ergebnis werden gespeichert. Erreichte Level lassen sich direkt wählen.
+- Handy: Kreis zum Steuern (leicht gedrückt = langsamer). Laptop: Pfeiltasten oder W A S D, B zurück ins Menü.
