@@ -66,3 +66,9 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 - Ein rotes Quadrat muss durch zehn Level voller blauer Punkte ins grüne Ziel. Vorher alle gelben Münzen einsammeln. Grüne Streifen in der Mitte sind Kontrollpunkte.
 - Todeszähler, Fortschritt und bestes Ergebnis werden gespeichert. Erreichte Level lassen sich direkt wählen.
 - Handy: Kreis zum Steuern (leicht gedrückt = langsamer). Laptop: Pfeiltasten oder W A S D, B zurück ins Menü.
+
+## Mehrere Spieler
+
+- Jedes verbundene Handy hat in den Menüs seinen eigenen Zeiger in der Spielerfarbe (blau, rot, grün, gelb) mit Nummer.
+- Insel-Party und Kart-Kanal: Jeder Spieler zeigt mit seinem Zeiger auf eine Figur und drückt A, mit B nimmt er die Wahl zurück.
+- Kart-Kanal: bis zu vier Spieler, bei drei oder vier Spielern ist das Bild in Viertel geteilt.

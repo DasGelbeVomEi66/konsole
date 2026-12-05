@@ -472,8 +472,8 @@ function open(box, K) {
       <h3>Wie viele spielen mit?</h3><div class="pt-row">${[1, 2, 3, 4].map(k => `<button class="hv pt-b${k === setup.humans ? ' sel' : ''}" data-h="${k}" ${k > Math.max(n, 1) ? 'style="opacity:.45"' : ''}>${k} ${k === 1 ? 'Spieler' : 'Spieler'}<small>${4 - k} Computer</small></button>`).join('')}</div>
       <h3>Runden</h3><div class="pt-row">${[10, 15, 20].map(r => `<button class="hv pt-b${r === setup.rounds ? ' sel' : ''}" data-r="${r}">${r} Runden<small>ca. ${Math.round(r * 2.6)} Min.</small></button>`).join('')}</div>
       <h3>Computer-Stärke</h3><div class="pt-row">${['Leicht', 'Mittel', 'Schwer'].map((d, i) => `<button class="hv pt-b${i === setup.cpu ? ' sel' : ''}" data-c="${i}">${d}</button>`).join('')}</div>
-      ${qrBlock()}
-      <div class="pt-row" style="margin-top:14px"><button class="hv pt-b big" id="pt-go">Figuren wählen</button><button class="hv pt-b" id="pt-back">Zurück zum Menü</button></div>`);
+      <div class="pt-row" style="margin-top:14px"><button class="hv pt-b big" id="pt-go">Figuren wählen</button><button class="hv pt-b" id="pt-back">Zurück zum Menü</button></div>
+      ${qrBlock()}`);
     bind('[data-h]', el => { const k = +el.dataset.h; if (k > Math.max(K.players().length, 1)) { K.toast('Dafür braucht es ' + k + ' verbundene Handys'); return; } setup.humans = k; showTitle(); });
     bind('[data-r]', el => { setup.rounds = +el.dataset.r; showTitle(); });
     bind('[data-c]', el => { setup.cpu = +el.dataset.c; showTitle(); });
@@ -481,19 +481,24 @@ function open(box, K) {
     bind('#pt-back', () => K.closeChannel());
   }
   let charState = null;
+  // Welche Handys spielen: die verbundenen in Reihenfolge, fehlende (Tastatur/Maus) auffüllen
+  function phonesFor(n) { const ps = K.players().slice(0, n); for (let p = 1; ps.length < n && p <= 4; p++) if (!ps.includes(p)) ps.push(p); return ps.sort((a, b) => a - b); }
   function showChars() {
     charState = 'chars'; setup.ready = [false, false, false, false]; setup.cur = [0, 1, 2, 3];
-    for (let i = 0; i < setup.humans; i++) setPad(i + 1, { title: 'Figur wählen', hint: 'Mit dem Steuerkreuz wählen, A bestätigen, B zurück.', dpad: true, buttons: [{ b: 'A', label: 'Auswählen' }, { b: 'B', label: 'Zurück', color: '#9aa0a5' }] });
-    if (setup.humans === 1 || !K.players().includes(1)) setPointer(1);
+    setup.phones = phonesFor(setup.humans);
+    // Jedes Handy bekommt seinen eigenen Zeiger
+    setup.phones.forEach(p => setPointer(p));
     drawChars();
   }
   function drawChars() {
-    screen(`<h2>Wer spielt mit?</h2><p>Spieler wählen mit dem Steuerkreuz und A auf dem Handy. Spieler 1 kann auch zeigen und klicken.</p>
-      <div class="pt-chars">${CREATURES.map((c, i) => { const tags = []; for (let p = 0; p < setup.humans; p++) if (setup.cur[p] === i) tags.push(`<i style="background:${PCOL[p]}">${setup.ready[p] ? 'S' + (p + 1) + ' bereit' : 'Spieler ' + (p + 1)}</i>`);
-        const taken = setup.ready.some((r, p) => r && p < setup.humans && setup.cur[p] === i);
-        return `<button class="hv pt-ch${taken ? ' taken' : ''}" data-i="${i}" style="${tags.length ? 'border-color:' + PCOL[setup.cur.findIndex((c2, p) => p < setup.humans && c2 === i)] : ''}"><div class="tags">${tags.join('')}</div><img src="${portraits[c.id]}" alt=""><b>${c.name}</b><span>${c.desc}</span></button>`; }).join('')}</div>
+    const col = p => PCOL[setup.phones[p] - 1];
+    const waiting = setup.phones.filter((ph, p) => !setup.ready[p]).map(ph => 'Spieler ' + ph);
+    screen(`<h2>Wer spielt mit?</h2><p>Jedes Handy hat seinen eigenen Zeiger: auf eine Figur zeigen und A drücken. Mit B die Wahl zurücknehmen.${waiting.length ? ' Es fehlt noch: ' + waiting.join(', ') + '.' : ''}</p>
+      <div class="pt-chars">${CREATURES.map((c, i) => { const tags = []; for (let p = 0; p < setup.humans; p++) if (setup.ready[p] && setup.cur[p] === i) tags.push(`<i style="background:${col(p)}">Spieler ${setup.phones[p]}</i>`);
+        const taken = setup.ready.some((r, p) => r && p < setup.humans && setup.cur[p] === i), owner = setup.ready.findIndex((r, p) => r && p < setup.humans && setup.cur[p] === i);
+        return `<button class="hv pt-ch${taken ? ' taken' : ''}" data-i="${i}" style="${owner >= 0 ? 'border-color:' + col(owner) : ''}"><div class="tags">${tags.join('')}</div><img src="${portraits[c.id]}" alt=""><b>${c.name}</b><span>${c.desc}</span></button>`; }).join('')}</div>
       <div class="pt-row"><button class="hv pt-b" id="pt-back">Zurück</button></div>`);
-    bind('[data-i]', el => { if (setup.ready[0]) return; setup.cur[0] = +el.dataset.i; confirmChar(0); });
+    bind('[data-i]', el => { const p = setup.phones.indexOf(K.clicker || 1); if (p < 0 || setup.ready[p]) return; setup.cur[p] = +el.dataset.i; confirmChar(p); });
     bind('#pt-back', showTitle);
   }
   function confirmChar(p) {
@@ -502,12 +507,9 @@ function open(box, K) {
     if (setup.ready.slice(0, setup.humans).every(Boolean)) { charState = null; setTimeout(startGame, 600); }
   }
   function charInput(p, n) {
-    const i = p - 1; if (i >= setup.humans) return;
-    if (n === 'B') { if (setup.ready[i]) { setup.ready[i] = false; drawChars(); } return; }
-    if (setup.ready[i]) return;
-    if (n === 'A') { if (p === 1 && document.querySelector('.pt-ch.hover')) return; confirmChar(i); return; }
-    const d = { LEFT: -1, RIGHT: 1, UP: -4, DOWN: 4 }[n]; if (!d) return;
-    setup.cur[i] = (setup.cur[i] + d + 8) % 8; Sound.play('hover'); drawChars();
+    const i = setup.phones.indexOf(p); if (i < 0) return false;
+    if (n === 'B') { if (setup.ready[i]) { setup.ready[i] = false; drawChars(); } return true; }
+    return false;
   }
 
   // ---------- Spiel ----------
@@ -577,9 +579,9 @@ function open(box, K) {
     buildScene(); resize();
     G = { round: 1, rounds: setup.rounds, cpu: setup.cpu, players: [], trophyNode: null, active: null, lastGames: [], trapNodes: {} };
     G.players = defs.map((ci, i) => {
-      const def = CREATURES[ci], human = i < setup.humans, cre = makeCreature(def);
+      const def = CREATURES[ci], human = i < setup.humans, cre = makeCreature(def), phone = human ? setup.phones[i] : 0;
       cre.root.scale.setScalar(1.05); scene.add(cre.root);
-      const pl = { idx: i, def, name: def.name, human, phone: human ? i + 1 : 0, cre, coins: 10, trophies: 0, items: [], node: 0, color: PCOL[i], stats: { mgCoins: 0, maxCoins: 10, events: 0, mgWins: 0 }, lastColor: 'blue', anim: 'idle', face: 0 };
+      const pl = { idx: i, def, name: def.name, human, phone, cre, coins: 10, trophies: 0, items: [], node: 0, color: human ? PCOL[phone - 1] : PCOL.filter((c, k) => !setup.phones.includes(k + 1))[i - setup.humans] || PCOL[i], stats: { mgCoins: 0, maxCoins: 10, events: 0, mgWins: 0 }, lastColor: 'blue', anim: 'idle', face: 0 };
       cre.root.position.set(board.nodes[0].x, board.nodes[0].y, board.nodes[0].z);
       // Farbring unter der Figur
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 24), new THREE.MeshBasicMaterial({ color: pl.color, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; cre.root.add(ring);
@@ -915,7 +917,7 @@ function open(box, K) {
       if (name === 'HOME') return false;
       const I = inp[p]; I.btn[name] = down;
       if (down) {
-        if (charState === 'chars') { charInput(p, name); if (p === 1 && (name === 'A') && document.querySelector('.pt-ch.hover')) return false; return true; }
+        if (charState === 'chars') { if (charInput(p, name)) return true; return false; }
         pressEdge(p, name);
       }
       if (!G && !charState) return false; // Menüs: normale Bedienung

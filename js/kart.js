@@ -452,6 +452,7 @@ const CSS = `.kt{position:absolute;top:0;right:0;bottom:0;left:0;background:#000
 .kt-drivers{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin:10px 0}
 .kt-d{position:relative;border-radius:20px;border:4px solid #d3d6d9;background:linear-gradient(#fff,#eef3f8);padding:6px;transition:transform .15s,border-color .15s,box-shadow .15s}
 .kt-d .pic{aspect-ratio:1;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#dce8f3)}.kt-d b{display:block;font-size:18px;font-weight:900;margin-top:4px;color:#3d4145}.kt-d span{font-weight:700;color:#7a7f84;font-size:13px}
+.kt-tags{position:absolute;top:-12px;left:4px;right:4px;display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.kt-tags i{padding:3px 8px;border-radius:999px;font-weight:900;font-size:12px;color:#fff;font-style:normal}
 .kt-d .tag{position:absolute;top:-12px;padding:3px 10px;border-radius:999px;font-weight:900;font-size:13px;color:#fff;display:none}
 .kt-d .t1{left:6px;background:#1b9fd6}.kt-d .t2{right:6px;background:#e5242f}
 .kt-d.p1{border-color:#1b9fd6}.kt-d.p2{border-color:#e5242f}.kt-d.p1.p2{border-color:#8e44ad}.kt-d.p1 .t1,.kt-d.p2 .t2{display:block}.kt-d.ok1 .t1::after,.kt-d.ok2 .t2::after{content:' bereit'}
@@ -478,11 +479,11 @@ function open(box, K) {
   function resize() {
     W = box.clientWidth; H = box.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2);
     renderer.setSize(W, H, false); hud.width = W * dpr; hud.height = H * dpr;
-    if (race) race.cams.forEach(c => { c.cam.aspect = (W / race.views) / H; c.cam.updateProjectionMatrix(); });
+    if (race) race.cams.forEach((c, i) => { const L0 = race.lay[i]; c.cam.aspect = (W * L0[2]) / (H * L0[3]); c.cam.updateProjectionMatrix(); });
   }
 
   // ---------- Eingabe ----------
-  const inp = { 1: mkIn(), 2: mkIn() };
+  const inp = { 1: mkIn(), 2: mkIn(), 3: mkIn(), 4: mkIn() };
   function mkIn() { return { steer: 0, remote: null, remoteT: 0, gas: false, brake: false, drift: false, itemQ: false, kL: false, kR: false, kU: false, kD: false, kDr: false }; }
   const KEYS = { ArrowLeft: [1, 'kL'], ArrowRight: [1, 'kR'], ArrowUp: [1, 'kU'], ArrowDown: [1, 'kD'], Shift: [1, 'kDr'], Enter: [1, 'item'], a: [2, 'kL'], d: [2, 'kR'], w: [2, 'kU'], s: [2, 'kD'], f: [2, 'kDr'], e: [2, 'item'] };
   function onKey(e) {
@@ -495,23 +496,27 @@ function open(box, K) {
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
 
   // ---------- Menüs ----------
-  let state = 'title', players = 1, mode = 'single', diff = K.store.get('kt-diff', 1), picks = { 1: null, 2: null }, ok = { 1: false, 2: false }, cur = { 1: 0, 2: 1 };
+  let state = 'title', players = 1, phones = [1], mode = 'single', diff = K.store.get('kt-diff', 1), picks = {}, ok = {}, cur = { 1: 0, 2: 1, 3: 2, 4: 3 };
+  const HCOL = { 1: '#1b9fd6', 2: '#e5242f', 3: '#2eaa4f', 4: '#f0a500' };
+  function phonesFor(n) { const ps = K.players().slice(0, n); for (let p = 1; ps.length < n && p <= 4; p++) if (!ps.includes(p)) ps.push(p); return ps.sort((a, b) => a - b); }
+  // Bildausschnitte: 1 voll, 2 nebeneinander, 3 und 4 in Vierteln
+  function layout(n) { if (n === 1) return [[0, 0, 1, 1]]; if (n === 2) return [[0, 0, .5, 1], [.5, 0, .5, 1]]; return [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]].slice(0, n); }
   let cup = null, race = null, trackIdx = 0, paused = false;
   const DIFFS = ['Leicht', 'Mittel', 'Schwer'];
-  function setPhones(m) { [1, 2].forEach(p => K.sendTo(p, { t: 'mode', m })); }
+  function setPhones(m) { [1, 2, 3, 4].forEach(p => K.sendTo(p, { t: 'mode', m })); }
   function screen(html) { ov.classList.add('on'); ov.classList.remove('glass'); card.innerHTML = html; }
   function bind(sel, fn) { card.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => fn(el, e))); }
   function qrBlock() {
     const ps = K.players();
-    return `<div class="kt-qr"><div class="q">${K.qrHTML()}</div><div>Zweites Handy koppeln: QR-Code scannen<br>oder auf <span style="color:#1b9fd6">…/konsole/remote.html</span> den Code <b style="color:#1b9fd6;letter-spacing:.15em">${K.code()}</b> eingeben.<br>
-      <span style="color:${ps.includes(1) ? '#2eaa4f' : '#9aa0a5'}">Spieler 1 ${ps.includes(1) ? 'verbunden' : 'fehlt'}</span> · <span style="color:${ps.includes(2) ? '#2eaa4f' : '#9aa0a5'}">Spieler 2 ${ps.includes(2) ? 'verbunden' : 'fehlt (sonst Tastatur WASD)'}</span></div></div>`;
+    return `<div class="kt-qr"><div class="q">${K.qrHTML()}</div><div>Weitere Handys koppeln: QR-Code scannen<br>oder auf <span style="color:#1b9fd6">…/konsole/remote.html</span> den Code <b style="color:#1b9fd6;letter-spacing:.15em">${K.code()}</b> eingeben.<br>
+      ${[1, 2, 3, 4].map(n => `<span style="color:${ps.includes(n) ? HCOL[n] : '#9aa0a5'}">Spieler ${n} ${ps.includes(n) ? 'verbunden' : 'fehlt'}</span>`).join(' · ')}</div></div>`;
   }
   function showTitle() {
     state = 'title'; setPhones('pointer'); Sound.music('menu');
     screen(`<h2>Turbo-Flitzer</h2><p>Kart-Rennen mit dem Handy als Lenkrad. Handy quer halten, neigen zum Lenken.</p>
-      <div class="kt-row"><button class="hv kt-b big" data-p="1">1 Spieler<small>gegen 7 Computerfahrer</small></button><button class="hv kt-b big" data-p="2">2 Spieler<small>geteilter Bildschirm, 6 Computerfahrer</small></button></div>
+      <div class="kt-row">${[1, 2, 3, 4].map(n => `<button class="hv kt-b big" data-p="${n}" ${n > Math.max(K.players().length, n === 2 ? 2 : 1) ? 'style="opacity:.45"' : ''}>${n} Spieler<small>${n === 1 ? 'gegen 7 Computer' : n === 2 ? 'nebeneinander, 6 Computer' : 'Bild in Vierteln, ' + (8 - n) + ' Computer'}</small></button>`).join('')}</div>
       ${qrBlock()}<div class="kt-row"><button class="hv kt-b" id="kt-back">Zurück zum Menü</button></div>`);
-    bind('[data-p]', el => { players = +el.dataset.p; showMode(); });
+    bind('[data-p]', el => { const n = +el.dataset.p; if (n > Math.max(K.players().length, n === 2 ? 2 : 1)) { K.toast('Dafür braucht es ' + n + ' verbundene Handys'); return; } players = n; showMode(); });
     bind('#kt-back', () => K.closeChannel());
   }
   function showMode() {
@@ -525,28 +530,31 @@ function open(box, K) {
     bind('#kt-back', showTitle);
   }
   function showDrivers() {
-    state = 'drivers'; picks = { 1: null, 2: null }; ok = { 1: false, 2: false }; cur = { 1: 0, 2: 1 };
+    state = 'drivers'; picks = {}; ok = {}; phones = phonesFor(players); phones.forEach((p, i) => cur[p] = i);
+    phones.forEach(p => K.sendTo(p, { t: 'mode', m: 'pointer' }));
     const R = roster();
-    screen(`<h2>Fahrer wählen</h2><p>Spieler 1: zeigen und A drücken (oder Steuerkreuz).${players === 2 ? ' Spieler 2: Steuerkreuz und A, mit B zurück.' : ''}</p>
-      <div class="kt-drivers">${R.map((d, i) => `<button class="hv kt-d" data-i="${i}"><span class="tag t1">Spieler 1</span><span class="tag t2">Spieler 2</span><div class="pic">${portraitOf(d, portraits)}</div><b>${esc(d.name)}</b><span>${CLASS[d.cls].label}</span></button>`).join('')}</div>
-      <div class="kt-row"><button class="hv kt-b" id="kt-back">Zurück</button></div>`);
-    bind('[data-i]', el => { cur[1] = +el.dataset.i; confirmPick(1); });
+    screen(`<h2>Fahrer wählen</h2><p>Jedes Handy hat seinen eigenen Zeiger: auf einen Fahrer zeigen und A drücken, mit B zurücknehmen.</p>
+      <div class="kt-drivers">${R.map((d, i) => `<button class="hv kt-d" data-i="${i}"><span class="kt-tags"></span><div class="pic">${portraitOf(d, portraits)}</div><b>${esc(d.name)}</b><span>${CLASS[d.cls].label}</span></button>`).join('')}</div>
+      <p class="kt-wait"></p><div class="kt-row"><button class="hv kt-b" id="kt-back">Zurück</button></div>`);
+    bind('[data-i]', el => { const p = phones.includes(K.clicker) ? K.clicker : phones[0]; if (ok[p]) return; if (phones.some(o => o !== p && ok[o] && picks[o] === +el.dataset.i)) { Sound.play('buzz'); return; } cur[p] = +el.dataset.i; confirmPick(p); });
     bind('#kt-back', showMode);
     drawPicks();
   }
   function drawPicks() {
     card.querySelectorAll('.kt-d').forEach((el, i) => {
-      el.classList.toggle('p1', cur[1] === i); el.classList.toggle('ok1', cur[1] === i && ok[1]);
-      el.classList.toggle('p2', players === 2 && cur[2] === i); el.classList.toggle('ok2', players === 2 && cur[2] === i && ok[2]);
+      const own = phones.filter(p => ok[p] && picks[p] === i);
+      el.querySelector('.kt-tags').innerHTML = own.map(p => `<i style="background:${HCOL[p]}">Spieler ${p}</i>`).join('');
+      el.style.borderColor = own.length ? HCOL[own[0]] : '';
     });
+    const w = card.querySelector('.kt-wait'); if (w) { const miss = phones.filter(p => !ok[p]); w.textContent = miss.length ? 'Es fehlt noch: ' + miss.map(p => 'Spieler ' + p).join(', ') : 'Alle bereit!'; }
   }
   function confirmPick(p) {
-    if (p === 2 && players < 2) return;
+    if (!phones.includes(p)) return;
     ok[p] = true; picks[p] = cur[p]; Sound.play('select'); drawPicks();
-    if (ok[1] && (players === 1 || ok[2])) setTimeout(() => { if (state === 'drivers') mode === 'cup' ? showCupIntro() : showTracks(); }, 500);
+    if (phones.every(o => ok[o])) setTimeout(() => { if (state === 'drivers') mode === 'cup' ? showCupIntro() : showTracks(); }, 500);
   }
   function movePick(p, dx, dy) {
-    if (ok[p] || (p === 2 && players < 2)) return;
+    if (ok[p] || !phones.includes(p)) return;
     const n = roster().length, cols = Math.max(1, Math.round(card.querySelector('.kt-drivers').clientWidth / 130));
     cur[p] = (cur[p] + dx + dy * cols + n * 4) % n; Sound.play('hover'); drawPicks();
   }
@@ -566,9 +574,9 @@ function open(box, K) {
     bind('#kt-back', showDrivers);
   }
   function buildField() {
-    const R = roster(), humans = [picks[1]].concat(players === 2 ? [picks[2]] : []);
+    const R = roster(), humans = phones.map(p => picks[p]);
     const pool = R.map((_, i) => i).filter(i => !humans.includes(i) && !R[i].avatar).sort(() => Math.random() - 0.5);
-    return humans.map((di, k) => ({ d: R[di], human: k + 1, key: 'h' + (k + 1) })).concat(pool.slice(0, 8 - humans.length).map(i => ({ d: R[i], human: 0, key: 'd' + i })));
+    return humans.map((di, k) => ({ d: R[di], human: phones[k], key: 'h' + phones[k] })).concat(pool.slice(0, 8 - humans.length).map(i => ({ d: R[i], human: 0, key: 'd' + i })));
   }
   function startRace(ti) {
     trackIdx = ti;
@@ -601,7 +609,7 @@ function open(box, K) {
       this.obs = buildObstacles(this.track, scene);
       this.fx = new Particles(scene, 1400, true); this.smoke = new Particles(scene, 900, false);
       const tr = this.track, N = tr.N;
-      this.views = players; this.time = 0; this.count = 4.2; this.msgs = { 1: null, 2: null }; this.endT = null; this.done = false;
+      this.views = players; this.lay = layout(players); this.time = 0; this.count = 4.2; this.msgs = {}; this.endT = null; this.done = false;
       this.traps = []; this.projs = []; this.lastBump = 0; this.beeped = 5;
       const order = field.filter(f => !f.human).concat(field.filter(f => f.human));
       this.karts = order.map((f, slot) => {
@@ -612,10 +620,10 @@ function open(box, K) {
           vx: 0, vz: 0, h: Math.atan2(tr.T[i].x, tr.T[i].z), idx: i, prog: -(N - i) / N, lapShown: 0, fin: false, time: null, rank: 0,
           item: null, cnt: 0, roll: 0, boost: 0, drift: false, dDir: 0, charge: 0, lvl: 0, prevDrift: false, hop: 0, spin: 0, spinA: 0, shrink: 0, gold: 0, shield: 0, ink: 0, goldT: 0, rocket: 0, cloud: 0,
           lane: rnd(-0.35, 0.35), laneT: rnd(2, 5), aiT: 0, skill: rnd(0.96, 1.02), lat, surf: 'road', fall: 0, rescue: 0, safe: { i, lat: 0 }, air: 0, rampAir: false, trick: 0, trickBoost: false, wrong: 0, eng: null, steerVis: 0 };
-        if (k.human) k.eng = Sound.engine(players === 2 ? (k.human === 1 ? -0.6 : 0.6) : 0);
+        if (k.human) { const vi = phones.indexOf(k.human), L0 = layout(players)[Math.max(0, vi)]; k.eng = Sound.engine(players === 1 ? 0 : (L0[0] < 0.25 ? -0.6 : 0.6)); }
         return k;
       });
-      this.cams = this.karts.filter(k => k.human).sort((a, b) => a.human - b.human).map(k => { const cam = new THREE.PerspectiveCamera(72, (W / players) / H, 0.4, 3000); return { k, cam, shake: 0, pos: new THREE.Vector3(k.x - Math.sin(k.h) * 8, k.y + 4, k.z - Math.cos(k.h) * 8), look: new THREE.Vector3(k.x, k.y, k.z) }; });
+      this.cams = this.karts.filter(k => k.human).sort((a, b) => a.human - b.human).map(k => { const L0 = layout(players)[phones.indexOf(k.human)] || [0, 0, 1, 1], cam = new THREE.PerspectiveCamera(72, (W * L0[2]) / (H * L0[3]), 0.4, 3000); return { k, cam, shake: 0, pos: new THREE.Vector3(k.x - Math.sin(k.h) * 8, k.y + 4, k.z - Math.cos(k.h) * 8), look: new THREE.Vector3(k.x, k.y, k.z) }; });
       this.minimap = this.mkMinimap();
       this.mkItemMeshes();
     }
@@ -998,21 +1006,22 @@ function open(box, K) {
     }
     render() {
       renderer.setScissorTest(true);
-      const vw = W / this.views;
+      if (this.views === 3) { renderer.setViewport(W / 2, 0, W / 2, H / 2); renderer.setScissor(W / 2, 0, W / 2, H / 2); renderer.setClearColor('#10141c'); renderer.clear(); }
       this.cams.forEach((c, i) => {
-        const k = c.k; this.sun.position.set(k.x - 60, k.y + 120, k.z + 40); this.sun.target.position.set(k.x, k.y, k.z); this.sun.target.updateMatrixWorld();
-        renderer.setViewport(i * vw, 0, vw, H); renderer.setScissor(i * vw, 0, vw, H); renderer.render(this.scene, c.cam);
+        const k = c.k, L0 = this.lay[i]; this.sun.position.set(k.x - 60, k.y + 120, k.z + 40); this.sun.target.position.set(k.x, k.y, k.z); this.sun.target.updateMatrixWorld();
+        const x = L0[0] * W, y = (1 - L0[1] - L0[3]) * H, w = L0[2] * W, h = L0[3] * H;
+        renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(this.scene, c.cam);
       });
       renderer.setScissorTest(false);
       this.drawHud();
     }
     drawHud() {
       const c = hc; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-      const vw = W / this.views, fs = clamp(H * 0.085, 34, 84);
+      const SH = H;
       const T = (s, x, y, size, col, al = 'left', base = 'top', stroke = 'rgba(0,0,0,.65)') => { c.font = `900 ${size}px Nunito, sans-serif`; c.textAlign = al; c.textBaseline = base; c.lineJoin = 'round'; c.lineWidth = size * 0.2; c.strokeStyle = stroke; c.strokeText(s, x, y); if (typeof col === 'string') c.fillStyle = col; else { const g = c.createLinearGradient(0, y - (base === 'middle' ? size / 2 : 0), 0, y + size); col.forEach((cc, i) => g.addColorStop(i / (col.length - 1), cc)); c.fillStyle = g; } c.fillText(s, x, y); };
       this.cams.forEach((cm, vi) => {
-        const k = cm.k, x0 = vi * vw;
-        c.save(); c.beginPath(); c.rect(x0, 0, vw, H); c.clip();
+        const k = cm.k, L0 = this.lay[vi], sc = clamp(L0[3] * SH / 620, 0.5, 1), x0 = 0, vw = L0[2] * W / sc, H = L0[3] * SH / sc, fs = clamp(H * 0.085, 34, 84);
+        c.save(); c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * L0[0] * W, dpr * L0[1] * SH); c.beginPath(); c.rect(0, 0, vw, H); c.clip();
         if (k.ink > 0) { c.fillStyle = `rgba(45,20,95,${Math.min(0.92, k.ink / 2.5)})`; for (let i = 0; i < 10; i++) { const r = H * (0.1 + (i % 3) * 0.06); c.beginPath(); c.arc(x0 + vw * (0.15 + (i * 0.37) % 0.7), H * (0.2 + (i * 0.23) % 0.6), r, 0, TAU); c.fill(); } }
         // Platz (unten links)
         const rk = k.rank, grad = rk === 1 ? ['#fff3a0', '#ffc61a', '#e08a00'] : rk === 2 ? ['#ffffff', '#c9d3dc', '#8a96a3'] : rk === 3 ? ['#ffd3a8', '#e08a4a', '#a8572a'] : ['#ffffff', '#e8eef5', '#b8c4d0'];
@@ -1026,7 +1035,7 @@ function open(box, K) {
         const bs = clamp(H * 0.13, 64, 120), bx = x0 + 226, by = 12;
         const ig = c.createRadialGradient(bx + bs / 2, by + bs / 2, bs * 0.1, bx + bs / 2, by + bs / 2, bs * 0.6); ig.addColorStop(0, 'rgba(255,255,255,.95)'); ig.addColorStop(1, 'rgba(200,225,255,.85)');
         c.fillStyle = ig; c.beginPath(); c.arc(bx + bs / 2, by + bs / 2, bs / 2, 0, TAU); c.fill();
-        c.lineWidth = 6; c.strokeStyle = players === 2 ? (k.human === 1 ? '#1b9fd6' : '#e5242f') : '#1b9fd6'; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(bx + bs / 2, by + bs / 2, bs / 2 - 6, 0, TAU); c.stroke();
+        c.lineWidth = 6; c.strokeStyle = HCOL[k.human] || '#1b9fd6'; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(bx + bs / 2, by + bs / 2, bs / 2 - 6, 0, TAU); c.stroke();
         if (k.goldT > 0) { drawIcon(c, 'goldturbo', bx + bs / 2, by + bs / 2, bs * 0.9); c.strokeStyle = '#ffd23d'; c.lineWidth = 6; c.beginPath(); c.arc(bx + bs / 2, by + bs / 2, bs / 2 + 4, -Math.PI / 2, -Math.PI / 2 + TAU * k.goldT / 7); c.stroke(); }
         else if (k.item) { const show = k.roll > 0 ? ITEM_LIST[Math.floor(this.time * 14) % ITEM_LIST.length] : k.item; drawIcon(c, show, bx + bs / 2, by + bs / 2, bs * 0.9); if (USES[k.item] && k.roll <= 0) T('×' + k.cnt, bx + bs - 4, by + bs, bs * 0.28, '#ffffff', 'right', 'bottom'); }
         // Tacho
@@ -1040,14 +1049,17 @@ function open(box, K) {
         const mm = this.minimap, ms = clamp(H * 0.26, 120, 200), mx = x0 + vw - ms - 16, my = 16;
         c.globalAlpha = 0.92; c.drawImage(mm.cv, mx, my, ms, ms); c.globalAlpha = 1;
         const f = ms / mm.S;
-        for (const o of [...this.karts].sort((a, b) => b.rank - a.rank)) { const px = mx + (o.x * mm.sc + mm.ox) * f, py = my + (o.z * mm.sc + mm.oz) * f; c.fillStyle = o.d.kart; c.beginPath(); c.arc(px, py, o === k ? 8 : 5.5, 0, TAU); c.fill(); c.strokeStyle = o.human ? (o.human === 1 ? '#4fd6ff' : '#ff6b6b') : '#000'; c.lineWidth = o.human ? 3 : 1.5; c.stroke(); }
+        for (const o of [...this.karts].sort((a, b) => b.rank - a.rank)) { const px = mx + (o.x * mm.sc + mm.ox) * f, py = my + (o.z * mm.sc + mm.oz) * f; c.fillStyle = o.d.kart; c.beginPath(); c.arc(px, py, o === k ? 8 : 5.5, 0, TAU); c.fill(); c.strokeStyle = o.human ? HCOL[o.human] : '#000'; c.lineWidth = o.human ? 3 : 1.5; c.stroke(); }
         const m = this.msgs[k.human]; if (m) T(m.text, x0 + vw / 2, H * 0.3, fs * 0.75, m.col, 'center');
         if (k.wrong > 1.2) T('Falsche Richtung!', x0 + vw / 2, H * 0.42, fs * 0.6, '#ff6b6b', 'center');
         if (k.rescue > 0) T('Rettungsdrohne kommt …', x0 + vw / 2, H * 0.42, fs * 0.45, '#ffffff', 'center');
-        if (players === 2) { c.fillStyle = k.human === 1 ? '#1b9fd6' : '#e5242f'; c.fillRect(x0, H - 6, vw, 6); }
+        if (players > 1) { c.fillStyle = HCOL[k.human]; c.fillRect(x0, H - 6, vw, 6); T('Spieler ' + k.human, x0 + vw / 2, H - 14, 22, HCOL[k.human], 'center', 'bottom'); }
         c.restore();
       });
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (this.views === 3) { const mm = this.minimap, ms = Math.min(W / 2, H / 2) * 0.8, mx = W * 0.75 - ms / 2, my = H * 0.25 - ms / 2; c.drawImage(mm.cv, mx, my, ms, ms); const f = ms / mm.S; for (const o of [...this.karts].sort((a, b) => b.rank - a.rank)) { const px = mx + (o.x * mm.sc + mm.ox) * f, py = my + (o.z * mm.sc + mm.oz) * f; c.fillStyle = o.d.kart; c.beginPath(); c.arc(px, py, o.human ? 9 : 6, 0, TAU); c.fill(); c.strokeStyle = o.human ? HCOL[o.human] : '#000'; c.lineWidth = o.human ? 3 : 1.5; c.stroke(); } }
       if (this.views === 2) { c.fillStyle = '#000'; c.fillRect(W / 2 - 2, 0, 4, H); }
+      if (this.views >= 3) { c.fillStyle = '#000'; c.fillRect(W / 2 - 2, 0, 4, H); c.fillRect(0, H / 2 - 2, W, 4); }
       if (this.count > 0 && this.count < 3.8) { const n = Math.ceil(this.count - 0.8); T(n >= 1 ? String(Math.min(3, n)) : 'Los!', W / 2, H * 0.38, H * 0.22, n >= 1 ? ['#ffffff', '#cfe3ff'] : ['#fff3a0', '#ffc61a'], 'center', 'middle'); }
       if (paused) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, 0, W, H); }
     }
@@ -1098,7 +1110,7 @@ function open(box, K) {
     onSteer(v, p) { if (inp[p]) { inp[p].remote = clamp(+v || 0, -1, 1); inp[p].remoteT = performance.now(); } },
     onRemotes() { if (state === 'title') showTitle(); },
     onButton(name, down, p) {
-      if (p > 2) return true;
+      if (p > 4) return true;
       if (state === 'race') {
         const I = inp[p];
         if (name === 'GAS' || name === 'A') { I.gas = down; return true; }
@@ -1113,11 +1125,11 @@ function open(box, K) {
         if (name === 'RIGHT') { movePick(p, 1, 0); return true; }
         if (name === 'UP') { movePick(p, 0, -1); return true; }
         if (name === 'DOWN') { movePick(p, 0, 1); return true; }
-        if (p === 2 && name === 'A') { confirmPick(2); return true; }
-        if (name === 'B' && ok[p]) { ok[p] = false; drawPicks(); return true; }
-        if (p === 2) return true;
+        if (name === 'A') { const h = K.hoveredBy && K.hoveredBy(p); if (h && h.classList.contains('kt-d')) return false; if (p !== 1) { confirmPick(p); return true; } }
+        if (name === 'B') { if (ok[p]) { ok[p] = false; drawPicks(); } return true; }
+        if (p !== 1) return true;
       }
-      if (p === 2) return true;
+      if (p !== 1 && state === 'race') return true;
       if (name === 'B' && down && state !== 'title') { { const f = ({ mode: showTitle, drivers: showMode, tracks: showDrivers, cupintro: showDrivers })[state]; if (f) f(); } return true; }
       return false;
     },
