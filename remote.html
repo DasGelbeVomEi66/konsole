@@ -145,6 +145,7 @@ button.down{transform:translateY(3px);filter:brightness(.92)}
 </div>
 
 <script src="lib/peerjs.min.js"></script>
+<script src="js/net.js"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -170,16 +171,25 @@ button.down{transform:translateY(3px);filter:brightness(.92)}
     } catch (e) { return false; }
   }
 
-  function connect(code) {
+  async function connect(code) {
     $('msg').textContent = 'Verbinde …';
-    if (typeof Peer === 'undefined') { $('msg').textContent = 'Verbindungsbibliothek fehlt.'; return; }
+    if (typeof Peer === 'undefined') { $('msg').textContent = 'Verbindungsbibliothek fehlt. Seite neu laden.'; return; }
+    if (typeof RTCPeerConnection === 'undefined') { $('msg').textContent = 'Dieser Browser kann kein WebRTC. Bitte Chrome oder Samsung Internet in aktueller Version nehmen.'; return; }
     if (peer) try { peer.destroy(); } catch (e) {}
-    peer = new Peer({ debug: 0 });
+    const iceServers = window.KK_NET ? await KK_NET.ice() : undefined;
+    peer = new Peer({ debug: 0, config: iceServers ? { iceServers } : undefined });
+    let stage = 'server', failed = false;
+    const fail = t => { if (failed || (conn && conn.open)) return; failed = true; $('msg').innerHTML = t; };
+    const srvTo = setTimeout(() => { if (stage === 'server') fail('Der Vermittlungsdienst ist nicht erreichbar. Internet am Handy prüfen und Werbeblocker, Datensparmodus oder VPN kurz ausschalten.'); }, 9000);
     peer.on('open', () => {
+      clearTimeout(srvTo); stage = 'konsole';
       const c = peer.connect('kk-konsole-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
-      const to = setTimeout(() => { if (!c.open) $('msg').textContent = 'Konsole nicht gefunden. Code prüfen und Konsole geöffnet lassen.'; }, 8000);
+      const blocked = 'Konsole gefunden, aber das Netzwerk blockiert die direkte Verbindung.<br>Handy und Laptop ins <b>selbe WLAN</b> (kein Gäste-WLAN), mobile Daten und VPN am Handy aus, dann nochmal verbinden.' + (window.KK_NET && !KK_NET.hasTurn() ? '<br><small>Hilft das nicht, braucht die Konsole einen TURN-Server (siehe Anleitung).</small>' : '');
+      // Zustand der WebRTC-Verbindung beobachten, um Netzwerkprobleme vom falschen Code zu unterscheiden
+      const watch = setInterval(() => { const pc = c.peerConnection; if (!pc) return; stage = 'ice'; if (pc.iceConnectionState === 'failed') { clearInterval(watch); fail(blocked); } }, 400);
+      const to = setTimeout(() => { clearInterval(watch); if (!c.open) fail(stage === 'ice' ? blocked : 'Konsole nicht gefunden. Code auf dem Bildschirm prüfen und die Konsole geöffnet lassen.'); }, 16000);
       c.on('open', () => {
-        clearTimeout(to); conn = c; localStorage.setItem('kk-last', code);
+        clearTimeout(to); clearInterval(watch); conn = c; localStorage.setItem('kk-last', code);
         $('over').classList.add('hide'); setState('Verbunden mit ' + code, true);
         send({ t: 'hi' }); keepAwake();
       });
@@ -195,8 +205,10 @@ button.down{transform:translateY(3px);filter:brightness(.92)}
       c.on('error', () => {});
     });
     peer.on('error', e => {
-      if (e.type === 'peer-unavailable') $('msg').textContent = 'Konsole mit diesem Code nicht gefunden.';
-      else $('msg').textContent = 'Verbindungsfehler (' + e.type + ').';
+      if (e.type === 'peer-unavailable') fail('Konsole mit diesem Code nicht gefunden. Code auf dem Bildschirm prüfen.');
+      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') fail('Der Vermittlungsdienst ist nicht erreichbar. Internet am Handy prüfen und Werbeblocker, Datensparmodus oder VPN kurz ausschalten.');
+      else if (e.type === 'browser-incompatible') fail('Dieser Browser kann kein WebRTC. Bitte Chrome oder Samsung Internet aktualisieren.');
+      else fail('Verbindungsfehler (' + e.type + ').');
     });
   }
 

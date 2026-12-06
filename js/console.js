@@ -142,11 +142,12 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
     } catch (e) { $('qr').textContent = 'QR-Code nicht verfügbar'; }
   }
 
-  function startPeer() {
+  async function startPeer() {
     if (!code) { code = newCode(); store.set('kk-code', code); }
     renderQR();
     if (typeof Peer === 'undefined') { pairStatus('Verbindungsbibliothek konnte nicht geladen werden.'); return; }
-    try { peer = new Peer('kk-konsole-' + code.toLowerCase(), { debug: 0 }); }
+    const iceServers = window.KK_NET ? await KK_NET.ice() : undefined;
+    try { peer = new Peer('kk-konsole-' + code.toLowerCase(), { debug: 0, config: iceServers ? { iceServers } : undefined }); }
     catch (e) { pairStatus('WebRTC ist hier nicht erlaubt. Bitte die GitHub-Version öffnen.'); return; }
     peer.on('open', () => updPairStatus());
     peer.on('connection', c => {

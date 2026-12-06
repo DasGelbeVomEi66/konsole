@@ -72,3 +72,9 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 - Jedes verbundene Handy hat in den Menüs seinen eigenen Zeiger in der Spielerfarbe (blau, rot, grün, gelb) mit Nummer.
 - Insel-Party und Kart-Kanal: Jeder Spieler zeigt mit seinem Zeiger auf eine Figur und drückt A, mit B nimmt er die Wahl zurück.
 - Kart-Kanal: bis zu vier Spieler, bei drei oder vier Spielern ist das Bild in Viertel geteilt.
+
+## Verbindungsprobleme (zum Beispiel Android)
+
+- Handy und Laptop müssen im selben WLAN sein, kein Gäste-WLAN, am Handy mobile Daten und VPN aus.
+- Manche Netze und Geräte blockieren die direkte WebRTC-Verbindung trotzdem. Dann braucht es einen TURN-Server: kostenloses Konto bei metered.ca, die Adresse der TURN-Zugangsdaten in `js/net.js` bei `turnUrl` eintragen.
+- Die Fernbedienung zeigt jetzt an, woran es hängt: Code falsch, Vermittlungsdienst nicht erreichbar oder Netzwerk blockiert.
