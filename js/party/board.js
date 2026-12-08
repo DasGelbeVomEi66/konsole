@@ -14,7 +14,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 export const PCOL = ['#1b9fd6', '#e5242f', '#2eaa4f', '#f0a500'];
 const PNAME = ['Blau', 'Rot', 'Grün', 'Gelb'];
-const TROPHY_PRICE = 20;
+const TROPHY_BASE = 20;
 const ITEMS = {
   double: { name: 'Doppelwürfel', price: 10, desc: 'Zwei Würfel auf einmal' },
   triple: { name: 'Dreifachwürfel', price: 15, desc: 'Drei Würfel auf einmal' },
@@ -549,6 +549,9 @@ function open(box, K) {
       });
       if (G.trophyNode != null) { const n = board.nodes[G.trophyNode]; trophyMesh.position.set(n.x, n.y + 0.6 + Math.sin(time * 2) * 0.25, n.z); trophyMesh.rotation.y = time * 1.2; if (trophyMesh.userData.sparkles) trophyMesh.userData.sparkles.rotation.y = -time * 2; }
       if (diceObj.m.visible) { diceObj.m.rotation.x += dt * 4; diceObj.m.rotation.y += dt * 5; }
+      for (const c of confetti) { c.t += dt; c.vy -= 18 * dt; c.vx *= 0.985; c.vz *= 0.985; c.m.position.x += c.vx * dt; c.m.position.y += Math.max(c.vy, -4) * dt; c.m.position.z += c.vz * dt; c.m.rotation.x += c.s * dt; c.m.rotation.y += c.s * 0.7 * dt; c.m.material.opacity = Math.max(0, 1 - Math.max(0, c.t - 3) / 1.5); if (c.t > 4.5) { scene.remove(c.m); c.m.material.dispose(); c.dead = true; } }
+      for (let i = confetti.length - 1; i >= 0; i--) if (confetti[i].dead) confetti.splice(i, 1);
+      if (world.beam && G.trophyNode != null) { const n = board.nodes[G.trophyNode]; world.beam.position.set(n.x, n.y, n.z); world.beam.visible = true; world.beam.material.opacity = 0.35 + Math.sin(time * 3) * 0.12; world.beam.rotation.y = time * 0.5; }
       for (const f of coinFx) { f.t += dt; f.m.position.y = f.y0 + f.t * (f.up ? 3 : -2); f.m.rotation.y += dt * 8; f.m.material.opacity = 1 - f.t; if (f.t > 1) { scene.remove(f.m); f.dead = true; } }
       for (let i = coinFx.length - 1; i >= 0; i--) if (coinFx[i].dead) coinFx.splice(i, 1);
       // Kamera
@@ -575,9 +578,18 @@ function open(box, K) {
     const ranks = rankList();
     cs.innerHTML = G.players.map((pl, i) => `<div class="pt-card pt-c${i}${G.active === pl ? ' act' : ''}" style="--c:${pl.color};border-color:${pl.color}"><img src="${portraits[pl.def.id]}" alt=""><div style="min-width:0"><div class="nm" style="color:${pl.color}">${esc(pl.name)}</div>
       <div class="st"><span><i class="ico-coin"></i>${pl.coins}</span><span><i class="ico-tro"></i>${pl.trophies}</span></div><div class="it">${pl.items.map(k => ITEMS[k].name).join(', ') || '&nbsp;'}</div></div><div class="rk">${ranks.indexOf(pl) + 1}</div></div>`).join('');
-    const r = q('#pt-round'); r.style.display = ''; r.textContent = 'Runde ' + Math.min(G.round, G.rounds) + ' / ' + G.rounds; r.classList.toggle('end', G.round > G.rounds - 5);
+    const r = q('#pt-round'); r.style.display = ''; r.textContent = 'Runde ' + Math.min(G.round, G.rounds) + ' / ' + G.rounds + (G.event && EVENTS[G.event] ? '  ·  ' + EVENTS[G.event][0] : ''); r.classList.toggle('end', G.round > G.rounds - 5);
   }
   function rankList() { return [...G.players].sort((a, b) => b.trophies - a.trophies || b.coins - a.coins); }
+  const tPrice = () => G && G.event === 'starsale' ? 10 : TROPHY_BASE;
+  const iPrice = k => G && G.event === 'sale' ? Math.ceil(ITEMS[k].price / 2) : ITEMS[k].price;
+  // Konfetti für Ereignisse und Sternkäufe
+  const confetti = [];
+  function confettiBurst(pos, n = 90) {
+    const cols = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc', '#ffffff'];
+    const geo = new THREE.PlaneGeometry(0.35, 0.55);
+    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: pick(cols), side: THREE.DoubleSide, transparent: true })); m.position.copy(pos); scene.add(m); const a = Math.random() * TAU, sp = rnd(4, 14); confetti.push({ m, vx: Math.cos(a) * sp, vy: rnd(8, 20), vz: Math.sin(a) * sp, s: rnd(4, 12), t: 0 }); }
+  }
   function addCoins(pl, n, silent) {
     const before = pl.coins; pl.coins = Math.max(0, pl.coins + n); const d = pl.coins - before;
     pl.stats.maxCoins = Math.max(pl.stats.maxCoins, pl.coins);
@@ -629,6 +641,17 @@ function open(box, K) {
   // ---------- Bewegung ----------
   async function hop(pl, to) {
     const from = board.nodes[pl.node];
+    if (from.rideTo === to && from.ridePath) {
+      // Rolltreppe: Figur steht auf der Stufe und fährt mit
+      const pts = from.ridePath.map(p => new THREE.Vector3(p[0], p[1] + 0.62, p[2])), seg = [0, 1, 2].map(i => pts[i].distanceTo(pts[i + 1])), L = seg[0] + seg[1] + seg[2];
+      const at = u => { for (let i = 0; i < 3; i++) { if (u <= seg[i] || i === 2) return pts[i].clone().lerp(pts[i + 1], Math.min(1, u / seg[i])); u -= seg[i]; } };
+      pl.moving = true; pl.anim = 'walk'; pl.face = Math.atan2(pts[3].x - pts[0].x, pts[3].z - pts[0].z); Sound.play('chip');
+      let d = 0, last = performance.now();
+      await new Promise(res => { const iv = setInterval(() => { const now = performance.now(), dd = now - last; last = now; if (!alive) { clearInterval(iv); res(); return; } if (paused) return;
+        const onIncl = d > seg[0] && d < seg[0] + seg[1]; d += Math.min(100, dd) / 1000 * (onIncl ? 4.2 : 3.2); pl.anim = onIncl ? 'idle' : 'walk';
+        const p = at(Math.min(L, d)); pl.cre.root.position.copy(p).y -= 0.22; camTarget.copy(p); if (d >= L) { clearInterval(iv); res(); } }, 16); });
+      pl.node = to; pl.moving = false; pl.anim = 'idle'; return;
+    }
     if (from.liftTo === to && from.liftCurve && world.lift) {
       // Glasaufzug: Kabine holt die Figur ab und fährt hoch
       const L2 = world.lift; L2.busy = true; pl.moving = true; pl.anim = 'idle'; Sound.play('pop');
@@ -680,10 +703,10 @@ function open(box, K) {
     numSp.sp.visible = false;
   }
   async function trophyOffer(pl) {
-    if (pl.coins < TROPHY_PRICE) { await say('Stern', `${pl.name} hat nicht genug Münzen (${TROPHY_PRICE} nötig).`, 1500); return; }
-    const i = await ask(pl, 'Ein Stern!', `Für ${TROPHY_PRICE} Münzen kaufen?`, [{ label: 'Ja, kaufen!' }, { label: 'Nein' }], () => 0);
+    if (pl.coins < tPrice()) { await say('Stern', `${pl.name} hat nicht genug Münzen (${tPrice()} nötig).`, 1500); return; }
+    const i = await ask(pl, 'Ein Stern!', `Für ${tPrice()} Münzen kaufen?`, [{ label: 'Ja, kaufen!' }, { label: 'Nein' }], () => 0);
     if (i !== 0) return;
-    addCoins(pl, -TROPHY_PRICE); pl.trophies++; Sound.play('trophy'); pl.anim = 'happy'; banner(pl.name, 'hat einen Stern!', 2200); cards();
+    addCoins(pl, -tPrice()); pl.trophies++; Sound.play('trophy'); pl.anim = 'happy'; banner(pl.name, 'hat einen Stern!', 2200); cards(); confettiBurst(pl.cre.root.position.clone().add(new THREE.Vector3(0, 3, 0)));
     await wait(2200); pl.anim = 'idle';
     await moveTrophy();
   }
@@ -703,7 +726,7 @@ function open(box, K) {
       const d = -addCoins(pl, -10); addCoins(owner, d); await say('Fallennetz!', `${pl.name} zahlt ${d} Münzen an ${owner.name}.`);
     }
     switch (n.type) {
-      case 'blue': case 'start': pl.lastColor = 'blue'; addCoins(pl, 3 * mul); pl.anim = 'happy'; await wait(900); break;
+      case 'blue': case 'start': pl.lastColor = 'blue'; addCoins(pl, (G.event === 'happy' ? 6 : 3) * mul); pl.anim = 'happy'; await wait(900); break;
       case 'red': pl.lastColor = 'red'; addCoins(pl, -3 * mul); pl.anim = 'sad'; await wait(900); break;
       case 'event': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; pl.stats.events++; await eventSpace(pl); break;
       case 'lucky': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; pl.stats.events++; await luckySpace(pl); break;
@@ -744,26 +767,26 @@ function open(box, K) {
   }
   async function shop(pl, passing) {
     if (pl.items.length >= 3) { if (!passing) await say('Laden', `${pl.name} hat schon drei Gegenstände.`, 1200); return; }
-    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].price <= pl.coins);
+    const keys = Object.keys(ITEMS).filter(k => iPrice(k) <= pl.coins);
     if (!keys.length) { if (!passing) await say('Laden', `${pl.name} hat zu wenig Münzen.`, 1200); return; }
     if (!pl.human && passing && Math.random() < 0.5) return;
-    const opts = keys.map(k => ({ label: ITEMS[k].name, sub: ITEMS[k].price + ' Münzen · ' + ITEMS[k].desc })).concat([{ label: 'Nichts kaufen' }]);
+    const opts = keys.map(k => ({ label: ITEMS[k].name, sub: iPrice(k) + ' Münzen · ' + ITEMS[k].desc })).concat([{ label: 'Nichts kaufen' }]);
     const i = await ask(pl, 'Inselladen', 'Was möchtest du kaufen?', opts, () => {
-      if (pl.coins - 10 < TROPHY_PRICE && G.trophyNode != null && distToTrophy(pl.node) < 20) return keys.length;
-      const pref = ['compass', 'triple', 'double', 'steal', 'trap', 'swap'].find(k => keys.includes(k) && pl.coins - ITEMS[k].price >= 10);
+      if (pl.coins - 10 < tPrice() && G.trophyNode != null && distToTrophy(pl.node) < 20) return keys.length;
+      const pref = ['compass', 'triple', 'double', 'steal', 'trap', 'swap'].find(k => keys.includes(k) && pl.coins - iPrice(k) >= 10);
       return pref ? keys.indexOf(pref) : keys.length;
     });
     if (i >= keys.length) return;
-    addCoins(pl, -ITEMS[keys[i]].price); pl.items.push(keys[i]); cards(); Sound.play('pickup');
+    addCoins(pl, -iPrice(keys[i])); pl.items.push(keys[i]); cards(); Sound.play('pickup');
   }
   // Rocco, der diebische Waschbär: klaut gegen Bezahlung Münzen oder einen Stern bei einem Mitspieler
-  const STEAL_COINS = 5, STEAL_STAR = 30;
+  const stealC = () => G.event === 'rocco' ? 0 : 5, stealS = () => G.event === 'rocco' ? 10 : 30;
   async function thiefVisit(pl) {
     Sound.play('event');
     const victimsC = G.players.filter(o => o !== pl && o.coins > 0), victimsS = G.players.filter(o => o !== pl && o.trophies > 0);
     const opts = [];
-    if (pl.coins >= STEAL_COINS && victimsC.length) opts.push({ k: 'c', label: 'Münzen klauen', sub: STEAL_COINS + ' Münzen für Rocco, er holt 5 bis 15 zurück' });
-    if (pl.coins >= STEAL_STAR && victimsS.length) opts.push({ k: 's', label: 'Einen Stern klauen', sub: STEAL_STAR + ' Münzen für Rocco' });
+    if (pl.coins >= stealC() && victimsC.length) opts.push({ k: 'c', label: 'Münzen klauen', sub: stealC() + ' Münzen für Rocco, er holt 5 bis 15 zurück' });
+    if (pl.coins >= stealS() && victimsS.length) opts.push({ k: 's', label: 'Einen Stern klauen', sub: stealS() + ' Münzen für Rocco' });
     opts.push({ k: 'x', label: 'Weitergehen' });
     if (world.rocco) { const p = new THREE.Vector3(); world.rocco.getWorldPosition(p); camMode = 'follow'; camTarget.copy(p); }
     if (opts.length === 1) { await say('Roccos Fundgrube', `Rocco schaut ${pl.name} an. Für ein Geschäft reichen die Münzen nicht.`, 1800); return; }
@@ -779,7 +802,7 @@ function open(box, K) {
       const best = [...pool].sort((a, b) => ch === 's' ? b.trophies - a.trophies || b.coins - a.coins : b.coins - a.coins)[0]; return pool.indexOf(best);
     });
     const v = pool[vi];
-    addCoins(pl, -(ch === 's' ? STEAL_STAR : STEAL_COINS));
+    addCoins(pl, -(ch === 's' ? stealS() : stealC()));
     banner('Rocco schleicht los …', '', 1500); Sound.play('whoosh');
     if (world.rocco) world.rocco.userData.sneak = 1.8;
     follow(v); await wait(1700);
@@ -841,7 +864,7 @@ function open(box, K) {
       const opts = [{ label: 'Würfeln' }].concat(pl.items.map(k => ({ label: ITEMS[k].name, sub: ITEMS[k].desc })));
       const ci = await ask(pl, 'Dein Zug', 'Würfeln oder einen Gegenstand benutzen?', opts, () => {
         const d = distToTrophy(pl.node);
-        const want = pl.coins >= TROPHY_PRICE ? (pl.items.includes('compass') ? 'compass' : d > 8 && pl.items.includes('triple') ? 'triple' : d > 6 && pl.items.includes('double') ? 'double' : null) : (pl.items.includes('steal') ? 'steal' : null);
+        const want = pl.coins >= tPrice() ? (pl.items.includes('compass') ? 'compass' : d > 8 && pl.items.includes('triple') ? 'triple' : d > 6 && pl.items.includes('double') ? 'double' : null) : (pl.items.includes('steal') ? 'steal' : null);
         if (!want && pl.items.includes('trap') && Math.random() < 0.4) return 1 + pl.items.indexOf('trap');
         return want ? 1 + pl.items.indexOf(want) : 0;
       });
@@ -881,6 +904,25 @@ function open(box, K) {
     return res;
   }
 
+  // Ereignis jede 5. Runde
+  const EVENTS = {
+    sale: ['Rabattaktion!', 'Diese Runde kostet alles im Laden nur die Hälfte.'],
+    starsale: ['Sternstunde!', 'Diese Runde kostet ein Stern nur 10 statt 20 Münzen.'],
+    rocco: ['Rocco hat gute Laune!', 'Diese Runde klaut Rocco Münzen gratis und Sterne für nur 10 Münzen.'],
+    happy: ['Glücksstunde!', 'Diese Runde geben Plusfelder 6 statt 3 Münzen.'],
+    rain: ['Münzregen!', 'Von der Kuppel regnet es: Jeder bekommt sofort 10 Münzen.'],
+  };
+  async function roundEvent() {
+    const keys = Object.keys(EVENTS).filter(k => k !== G.lastEvent && (k !== 'rocco' || world.rocco)), k = pick(keys); G.lastEvent = k; G.event = k;
+    camMode = 'wide'; Sound.play('fanfare');
+    const c = world.overCam ? world.overCam.look.clone().add(new THREE.Vector3(0, 30, 0)) : new THREE.Vector3(0, 30, 0);
+    for (let i = 0; i < 4; i++) setTimeout(() => G && confettiBurst(c.clone().add(new THREE.Vector3(rnd(-30, 30), 0, rnd(-20, 20))), 70), i * 350);
+    if (world.screen) world.screen(G);
+    banner('Ereignis in Runde ' + G.round, EVENTS[k][0], 2400); await wait(2600);
+    await say(EVENTS[k][0], EVENTS[k][1], 2600);
+    if (k === 'rain') { G.players.forEach(p => addCoins(p, 10)); Sound.play('coin'); await wait(900); }
+    cards();
+  }
   async function gameLoop() {
     cards(); camMode = 'over';
     banner(setup.board === 'mall' ? MALL_NAME : 'Vulkaninsel', G.rounds + ' Runden', 2400); await wait(2600);
@@ -899,7 +941,11 @@ function open(box, K) {
         banner('Endspurt!', 'Noch 5 Runden. Plus- und Minusfelder zählen doppelt.', 2600); Sound.play('fanfare'); await wait(2800);
         const last = rankList()[3]; await say('Endspurt', `${last.name} liegt hinten und bekommt 10 Münzen Rückenwind.`, 1800); addCoins(last, 10);
       } else { banner('Runde ' + G.round, G.round === G.rounds ? 'Letzte Runde!' : '', 1600); await wait(1700); }
+      G.event = null;
+      if (G.round % 5 === 0 && G.round < G.rounds) await roundEvent();
+      if (world.screen) world.screen(G);
       for (const pl of G.players) await turn(pl);
+      G.event = null; if (world.screen) world.screen(G);
       G.active = null; cards();
       // Minispiel
       const blue = G.players.filter(p => p.lastColor === 'blue'), red = G.players.filter(p => p.lastColor === 'red');
@@ -969,7 +1015,7 @@ function open(box, K) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   resize(); addEventListener('resize', resize);
-  window.__pt = () => ({ G, setup, env, board, startGame, world, setCam: (m, x, y, z) => { camMode = m; if (x != null) camTarget.set(x, y, z); } });
+  window.__pt = () => ({ G, setup, env, board, startGame, world, roundEvent, setCam: (m, x, y, z) => { camMode = m; if (x != null) camTarget.set(x, y, z); } });
   window.__ptMini = (id, mode) => { ov.classList.remove('on'); return runMinigame(env, GAMES.find(g => g.id === id), CREATURES.slice(0, mode === 'duel' ? 2 : 4).map((d, i) => ({ def: d, name: d.name, color: PCOL[i], human: false, phone: 0 })), mode).then(r => r.winners.map(w => w.name)); };
   showTitle();
 
