@@ -29,8 +29,11 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 
 ## Kart-Kanal (Turbo-Flitzer)
 
-- 1 Spieler gegen 7 Computerfahrer oder 2 Spieler mit geteiltem Bildschirm gegen 6. Das zweite Handy koppelt sich über den QR-Code im Kart-Menü.
-- 5 Strecken mit Höhen, Sprungrampen, Boost-Feldern, Hindernissen und Abgründen: Sonnenhügel, Krabbenstrand, Gletscherpass, Mondburg und die Sternenbahn im Weltall (Regenbogen-Fahrbahn ohne Geländer).
+- 1 bis 4 Spieler mit geteiltem Bildschirm, die übrigen Plätze fahren Computerfahrer. Weitere Handys koppeln sich über den QR-Code im Kart-Menü.
+- 6 Strecken mit Höhen, Sprungrampen, Boost-Feldern, Hindernissen und Abgründen: Turbo-Arena, Sonnenhügel, Krabbenstrand, Gletscherpass, Mondburg und die Sternenbahn im Weltall (Regenbogen-Fahrbahn ohne Geländer).
+- Turbo-Arena: Stadion mit Tribünen, Dachträgern, Bandenwerbung und Leinwänden, auf denen die Führenden stehen. Nach der blau-weißen Rampe öffnet sich ein Gleitschirm und trägt das Kart über das Wasserbecken.
+- Münzen auf allen Strecken: Jede Münze macht das Kart etwas schneller (höchstens 10). Wer getroffen wird, verliert welche.
+- Anzeige: Item oben links, Streckenumriss oben rechts, Münzen und Runde unten links, Platz unten rechts.
 - Grasstreifen sind sichtbar und befahrbar (bremsen), mit Boost lassen sich Kurven abkürzen. Wände stehen sichtbar am Rand. Wer abstürzt, wird von der Rettungsdrohne zurückgebracht.
 - Im Rennen wechselt das Handy in den Lenkrad-Modus: quer halten, neigen zum Lenken. Tasten: GAS, BREMSE, DRIFT (halten in der Kurve, drei Turbo-Stufen; in der Luft nach einer Rampe = Trick), ITEM.
 - Tastatur: Spieler 1 Pfeile, Shift = Drift, Enter = Item. Spieler 2 WASD, F = Drift, E = Item.
