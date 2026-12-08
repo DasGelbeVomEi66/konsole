@@ -76,9 +76,11 @@ function buildGraph() {
   const f1s = nearest(f1, 0, 43), bw = nearest(f1, -16, 40);
   const br = chain(f1w, f1e, line(-14, 0.8, 28, 14, 0.8, 28, 4), 'bridge', ['lucky', 'blue', 'duel', 'blue']); junctions[f1w] = ['Weiter im Erdgeschoss', 'Über den Brunnen'];
   void f1s; void bw;
-  // Glasaufzug: 2. Etage oben Mitte -> 3. Etage oben Mitte
-  const f3n = nearest(f3, 0, -46);
-  link(f2n, f3n); nodes[f2n].liftTo = f3n; junctions[f2n] = ['Weiter auf der 2. Etage', 'Glasaufzug zur 3. Etage'];
+  // Glasaufzug: vom Erdgeschoss direkt in die 3. Etage (Weg vom Brunnen nach hinten unter der 2. Etage durch)
+  const f3n = nearest(f3, 0, -46), f1n = nearest(f1, 0, 13); void f2n;
+  const lw = chain(f1n, null, [[0, Y1, 5], [0, Y1, -3]], 'f1', ['event', 'lucky']);
+  const L0 = lw[lw.length - 1];
+  link(L0, f3n); nodes[L0].liftTo = f3n; junctions[f1n] = ['Weiter im Erdgeschoss', 'Glasaufzug nach ganz oben'];
   nodes.forEach(n => n.next.forEach(j => nodes[j].prev.push(n.id)));
 
   // Feldtypen
@@ -175,7 +177,7 @@ export function buildMall(scene, H) {
     const r = shm(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, d, 8), railM)); r.position.set(mid.x, y + 1.45, mid.z); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); scene.add(r);
     for (let k = 0; k <= Math.floor(d / 4); k++) { const pp = a.clone().lerp(b, k / Math.max(1, Math.floor(d / 4))); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.45, 6), railM); post.position.set(pp.x, y + 0.72, pp.z); scene.add(post); } } };
   railRun([[-27, -14], [-27, -20], [27, -20], [27, -2], [-27, -2], [-27, -6]], Y2 + 0.05);
-  railRun([[-46, 14], [-46, -2.5]], Y3 + 0.05); railRun([[-46, -8.5], [-46, -38], [46, -38], [46, -8.5]], Y3 + 0.05); railRun([[46, -2.5], [46, 14]], Y3 + 0.05);
+  railRun([[-46, 14], [-46, -2.5]], Y3 + 0.05); railRun([[-46, -8.5], [-46, -38], [-2.6, -38]], Y3 + 0.05); railRun([[2.6, -38], [46, -38], [46, -8.5]], Y3 + 0.05); railRun([[46, -2.5], [46, 14]], Y3 + 0.05);
 
   // Wege als farbige Bänder auf dem Boden
   const pathMat = { f1: phys('#ffffff', { roughness: 0.4 }), f2: phys('#ffffff', { roughness: 0.4 }), f3: phys('#ffffff', { roughness: 0.4 }), bridge: phys('#ffffff'), esc: phys('#ffffff') };
@@ -284,11 +286,11 @@ export function buildMall(scene, H) {
   }
 
   // Glasaufzug
-  { const n2 = nodes.find(n => n.liftTo != null), n3 = nodes[n2.liftTo], x = 0, z = (n2.z + n3.z) / 2 - 1;
+  { const n2 = nodes.find(n => n.liftTo != null), n3 = nodes[n2.liftTo], x = 0, z = -11;
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, Y3 + 8, 40, 1, true), new THREE.MeshPhysicalMaterial({ color: '#bff5d0', roughness: 0.05, transparent: true, opacity: 0.32, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
     tube.position.set(x, (Y3 + 8) / 2, z); tube.renderOrder = 3; scene.add(tube);
     for (const y of [0.2, Y2, Y3, Y3 + 8]) { const ring = shm(new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.22, 12, 48), phys('#3fbf6a', { roughness: 0.3 }))); ring.rotation.x = Math.PI / 2; ring.position.set(x, y, z); scene.add(ring); }
-    for (const y of [Y2, Y3]) { const plat = shm(new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 1.4, 48), new THREE.MeshStandardMaterial({ map: fascia }))); plat.position.set(x, y - 0.5, z); scene.add(plat); const top = new THREE.Mesh(new THREE.CircleGeometry(6.2, 48), phys('#f1e6ff')); top.rotation.x = -Math.PI / 2; top.position.set(x, y + 0.21, z); top.receiveShadow = true; scene.add(top); }
+    for (const y of [Y1 + 0.2, Y3]) { const plat = shm(new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 1.4, 48), new THREE.MeshStandardMaterial({ map: fascia }))); plat.position.set(x, y - 0.5, z); scene.add(plat); const top = new THREE.Mesh(new THREE.CircleGeometry(6.2, 48), phys('#f1e6ff')); top.rotation.x = -Math.PI / 2; top.position.set(x, y + 0.21, z); top.receiveShadow = true; scene.add(top); }
     const cab = new THREE.Group(); scene.add(cab);
     const cabBody = shm(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.4, 32, 1, true), phys('#ffc93d', { metalness: 0.4, roughness: 0.3, side: THREE.DoubleSide }))); cabBody.position.y = 1.7; cab.add(cabBody);
     const cabRoof = shm(new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.3, 32), phys('#e0a21a', { metalness: 0.5 }))); cabRoof.position.y = 3.5; cab.add(cabRoof);
@@ -298,7 +300,11 @@ export function buildMall(scene, H) {
     W.anim.push((t) => { if (W.lift.busy) return; const k = (Math.sin(t * 0.35) * 0.5 + 0.5); cab.position.y = 0.3 + k * Y3; });
     // Wege von den Plattformen
     for (const n of [n2, n3]) { const a = new THREE.Vector3(n.x, n.y + 0.03, n.z), b = new THREE.Vector3(x, n.y + 0.03, z), d = a.distanceTo(b); const seg = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, d), pathMat.f2); seg.position.copy(a).lerp(b, 0.5); seg.lookAt(b); scene.add(seg); }
-    n2.liftCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(n2.x, n2.y, n2.z), new THREE.Vector3(x, n2.y, z + 1.5), new THREE.Vector3(x, n3.y, z - 1.5), new THREE.Vector3(n3.x, n3.y, n3.z)]);
+    n2.liftCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(n2.x, n2.y, n2.z), new THREE.Vector3(x, n2.y, z + 2), new THREE.Vector3(x, n2.y + 0.2, z + 0.5), new THREE.Vector3(x, n3.y, z - 0.5), new THREE.Vector3(x, n3.y, z - 6.5), new THREE.Vector3(x, n3.y, n3.z + 6), new THREE.Vector3(n3.x, n3.y, n3.z)], false, 'catmullrom', 0.1);
+    // Glasbrücke von der oberen Plattform zur 3. Etage
+    { const z0 = z - 6.2, z1 = -38, len = z0 - z1, mid = (z0 + z1) / 2;
+      const deck = rbox(4.4, 0.5, len, 0.15, phys('#f7e2a8')); deck.position.set(x, Y3 - 0.3, mid); scene.add(deck);
+      for (const sd of [-1, 1]) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.3), glass); gl.rotation.y = Math.PI / 2; gl.position.set(x + sd * 2.2, Y3 + 0.7, mid); gl.renderOrder = 2; scene.add(gl); const hr = shm(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 8), railM)); hr.rotation.x = Math.PI / 2; hr.position.set(x + sd * 2.2, Y3 + 1.4, mid); scene.add(hr); } }
   }
 
   // Glaskuppel mit Regenbogenbögen (Gewölbe entlang z)

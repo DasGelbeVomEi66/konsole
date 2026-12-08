@@ -44,7 +44,7 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 
 ## Insel-Party
 
-- Zwei Spielbretter: das Kaufhaus Kunterbunt (drei Etagen um einen Brunnen, Rolltreppen, Glasaufzug, Brücke über den Brunnen, Regenbogen-Glaskuppel) und die Vulkaninsel.
+- Zwei Spielbretter: das Kaufhaus Kunterbunt (drei Etagen um einen Brunnen, Rolltreppen, Glasaufzug, Brücke über den Brunnen, Glasaufzug vom Erdgeschoss direkt in die 3. Etage, Regenbogen-Glaskuppel) und die Vulkaninsel.
 - Gespielt wird mit den acht Fahrern aus dem Kart-Kanal.
 - Rolltreppen mit laufenden Stufen, zwei fahren hoch, zwei runter. Im Kaufhaus gibt es Lichtstrahlen durch die Kuppel, Glitzerstaub, Hängelampen, Wasserspiele, Passanten, eine Anzeigetafel und eine Lichtsäule über dem Stern.
 - Jede 5. Runde ein Ereignis: Rabattaktion (Laden zum halben Preis), Sternstunde (Stern für 10 Münzen), Roccos gute Laune, Glücksstunde (Plusfelder doppelt) oder Münzregen.
