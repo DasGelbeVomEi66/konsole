@@ -1,6 +1,7 @@
 // Minispiele der Insel-Party. Alle eigenen Ideen, gesteuert über das Handy (Tasten, Steuerkreuz, Neigen, Schütteln, Quiz).
 import * as THREE from '../../lib/three.module.min.js';
-import { makeCreature, toon, outline } from './creatures.js';
+import { toon, outline } from './creatures.js';
+import { makeRacer as makeCreature } from '../kart-racers.js';
 import { QUIZ, TRUEFALSE } from './quiz.js';
 
 const TAU = Math.PI * 2;
@@ -33,6 +34,26 @@ function palm(scene, x, z, s = 1, segs = 6) {
   p.scale.setScalar(s); scene.add(p); return { g: p, top: py * s };
 }
 function img(src) { const i = new Image(); i.src = src; return i; }
+
+
+// ---------- Kaufhaus-Kulisse für Minispiele ----------
+const stdM = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+function stripeTex(cols, n) { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); for (let i = 0; i < n; i++) { c.fillStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(128, 128); c.arc(128, 128, 182, i / n * TAU, (i + 1) / n * TAU); c.fill(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function mallStage(scene, fy = 0) {
+  scene.background = new THREE.Color('#f3e6ff'); scene.fog = new THREE.Fog('#f3e6ff', 50, 140);
+  scene.add(new THREE.HemisphereLight('#fff4fa', '#b89ad0', 0.8));
+  const dl = new THREE.DirectionalLight('#fff3dc', 2.4); dl.position.set(-12, 30, 16); dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); Object.assign(dl.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 }); dl.shadow.bias = -0.0005; scene.add(dl);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.fillStyle = (x + y) % 2 ? '#f4aebd' : '#fbd0da'; c.fillRect(x * 64, y * 64, 64, 64); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 40); t.colorSpace = THREE.SRGBColorSpace;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.3, clearcoat: 0.5 })); fl.rotation.x = -Math.PI / 2; fl.position.y = fy; fl.receiveShadow = true; scene.add(fl);
+  const wallCv = document.createElement('canvas'); wallCv.width = 64; wallCv.height = 256; const w = wallCv.getContext('2d'); ['#ffffff', '#c9a0e8', '#ffffff', '#f6c1d8', '#fff6e6', '#fff6e6', '#fff6e6', '#fff6e6'].forEach((col, i) => { w.fillStyle = col; w.fillRect(0, i * 32, 64, 32); });
+  const wt = new THREE.CanvasTexture(wallCv); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(20, 1); wt.colorSpace = THREE.SRGBColorSpace;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 30, 64, 1, true), new THREE.MeshStandardMaterial({ map: wt, side: THREE.BackSide, roughness: 0.8 })); wall.position.y = 12; scene.add(wall);
+  const cols = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc'];
+  for (let i = 0; i < 6; i++) { const arch = new THREE.Mesh(new THREE.TorusGeometry(40 - i * 1.5, 0.6, 8, 64, Math.PI), stdM(cols[i], 0.3)); arch.position.set(0, 22, -20 + i * 6); arch.scale.y = 0.45; scene.add(arch); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; const b = new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 16), new THREE.MeshPhysicalMaterial({ color: cols[i % 6], roughness: 0.15, clearcoat: 1 })); b.position.set(Math.cos(a) * 30, 16 + (i % 3) * 2, Math.sin(a) * 30 - 8); scene.add(b); }
+  for (const [x, z] of [[-18, -10], [18, -10], [-24, 6], [24, 6]]) palm(scene, x, z, 1.1).g.position.y = fy;
+}
 
 // ---------- Ablauf eines Minispiels ----------
 const TYPE_LABEL = { ffa: 'Jeder gegen jeden', '2v2': '2 gegen 2', '1v3': '1 gegen 3', duel: 'Duell' };
@@ -102,7 +123,7 @@ export async function runMinigame(env, game, players, mode) {
       else { endT -= dt; g.idle && g.idle(dt); }
     },
     render() {
-      renderer.render(scene, camera);
+      if (env.draw) env.draw(scene, camera); else renderer.render(scene, camera);
       const { c, W, H, dpr } = env.hud(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
       g.hud && g.hud(c, W, H);
       if (countdown > 0) text(c, countdown > 0.4 ? String(Math.ceil(countdown - 0.2) || 'Los!') : 'Los!', W / 2, H * 0.42, H * 0.18, '#ffffff');
@@ -527,6 +548,139 @@ export const GAMES = [
         },
         hud(c, W, H) { scoreBar(c, W, H, P, p => p.team === 0 ? 'Hai' : p.out ? 'gefangen' : 'frei'); if (!ctx.done) timerHud(c, W, H, T); },
         result() { return teams[1].every(i => P[i].out) ? teams[0] : teams[1]; },
+      };
+    } },
+
+  // ---------- Kaufhaus-Spiele ----------
+  // 13 Einkaufswagen-Schubsen (Steuerkreuz, wer von der Plattform fällt, ist raus)
+  { id: 'wagen', name: 'Einkaufswagen-Schubsen', type: 'ffa', desc: 'Schiebt euch gegenseitig mit den Einkaufswagen von der runden Bühne ins Bällebad. Wer zuletzt oben steht, gewinnt.', ctl: 'Steuerkreuz zum Fahren', pad: { dpad: true, hint: 'Steuerkreuz: fahren und rammen' },
+    create(ctx) {
+      const { scene, camera, P } = ctx; mallStage(scene, -2.3);
+      const R0 = 11; let R = R0;
+      const plat = new THREE.Mesh(new THREE.CylinderGeometry(R, R + 0.4, 1.6, 64), stdM('#ffffff')); plat.position.y = -0.8; plat.receiveShadow = true; scene.add(plat);
+      const top = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: stripeTex(['#ffb8d0', '#ffe0ea'], 16), roughness: 0.4 })); top.rotation.x = -Math.PI / 2; top.position.y = 0.01; top.receiveShadow = true; scene.add(top);
+      const ballCols = ['#ff6b6b', '#ffd23d', '#4dabf7', '#69db7c', '#b197fc'].map(c => stdM(c, 0.3)), bg = new THREE.SphereGeometry(0.45, 10, 8);
+      for (const m of ballCols) { const list = []; for (let i = 0; i < 260; i++) { const a = Math.random() * TAU, d = rnd(R + 0.8, R + 14); list.push([Math.cos(a) * d, rnd(-2.2, -1.4), Math.sin(a) * d]); } const im = new THREE.InstancedMesh(bg, m, list.length), o = new THREE.Object3D(); list.forEach((p, i) => { o.position.set(...p); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); scene.add(im); }
+      camera.position.set(0, 20, 19); camera.lookAt(0, 0, 0);
+      P.forEach((p, k) => { const a = k / P.length * TAU + Math.PI / 4; p.x = Math.cos(a) * 6.5; p.z = Math.sin(a) * 6.5; p.face = Math.atan2(-p.x, -p.z); p.vx = p.vz = 0; p.fall = 0;
+        const cart = new THREE.Group(); const basket = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.3), new THREE.MeshStandardMaterial({ color: p.color, metalness: 0.4, roughness: 0.3, transparent: true, opacity: 0.85 })); basket.position.y = 1.0; basket.castShadow = true; cart.add(basket);
+        for (const [x, z] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 12).rotateZ(Math.PI / 2), stdM('#2a2d33')); w.position.set(x, 0.17, z); cart.add(w); }
+        const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8).rotateZ(Math.PI / 2), stdM('#e8ecf0', 0.2, 0.9)); hb.position.set(0, 1.5, -0.75); cart.add(hb);
+        cart.position.set(0, 0, 1.3); p.cre.root.add(cart); });
+      let T = 35;
+      return {
+        update(dt) {
+          T -= dt; R = Math.max(5.5, R0 - (35 - T) / 35 * 6); plat.scale.set(R / R0, 1, R / R0); top.scale.set(R / R0, R / R0, 1);
+          const alive = P.filter(p => !p.out);
+          P.forEach((p, i) => {
+            if (p.out) { p.fall += dt; p.y -= dt * 6; p.cre.root.position.y = Math.max(-3, p.y); return; }
+            let mx = 0, mz = 0;
+            if (p.human) { const d = ctx.dir(i); mx = d.x; mz = d.z; }
+            else { const tg = alive.filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (tg) { mx = tg.x - p.x; mz = tg.z - p.z; } const dc = Math.hypot(p.x, p.z); if (dc > R - 3) { mx -= p.x / dc * 2.2; mz -= p.z / dc * 2.2; } const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l; const sk = [0.75, 0.9, 1.05][ctx.cpu] * (Math.sin(ctx.time * 1.3 + i * 1.7) > 0.8 ? 1.35 : 1); mx *= sk; mz *= sk; }
+            p.vx += mx * 15 * dt; p.vz += mz * 15 * dt; p.vx *= Math.exp(-1.6 * dt); p.vz *= Math.exp(-1.6 * dt);
+            p.x += p.vx * dt; p.z += p.vz * dt; if (Math.hypot(p.vx, p.vz) > 0.6) p.face = Math.atan2(p.vx, p.vz);
+            p.anim = Math.hypot(p.vx, p.vz) > 1 ? 'run' : 'idle';
+          });
+          for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; if (A.out || B.out) continue; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { const nx = dx / d, nz = dz / d, rv = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz; if (rv < 0) { const sa = A.vx * nx + A.vz * nz, sb = -(B.vx * nx + B.vz * nz), j = -rv * 1.05 + 0.8; A.vx -= nx * j * (sb > sa ? 1.2 : 0.8); A.vz -= nz * j * (sb > sa ? 1.2 : 0.8); B.vx += nx * j * (sa > sb ? 1.2 : 0.8); B.vz += nz * j * (sa > sb ? 1.2 : 0.8); ctx.sfx('bump'); } const ov = (2.4 - d) / 2; A.x -= nx * ov; A.z -= nz * ov; B.x += nx * ov; B.z += nz * ov; } }
+          P.forEach(p => { if (!p.out && Math.hypot(p.x, p.z) > R) { p.out = true; p.y = 0; p.anim = 'spin'; ctx.sfx('splash'); } if (!p.out) p.cre.root.position.set(p.x, 0, p.z); p.cre.root.rotation.y = p.face; });
+          if (P.filter(p => !p.out).length <= 1 || T <= 0) ctx.done = true;
+        },
+        hud(c, W, H) { scoreBar(c, W, H, P, p => p.out ? 'im Bällebad' : 'auf der Bühne'); if (!ctx.done) timerHud(c, W, H, T); },
+        result() { const al = P.filter(p => !p.out); return al.map(p => p.i); },
+      };
+    } },
+  // 14 Kassen-Blitz (Kopfrechnen)
+  { id: 'kasse', name: 'Kassen-Blitz', type: 'ffa', duel: true, desc: 'An der Kasse liegen drei Sachen. Rechne schnell zusammen und tippe den richtigen Betrag. Der Schnellste bekommt 2 Punkte.', ctl: 'Antwort auf dem Handy antippen', pad: { quiz: true, labels: ['…', '…', '…', '…'], hint: 'Gleich kommt der erste Einkauf' },
+    create(ctx) {
+      const { scene, camera, P } = ctx; mallStage(scene);
+      camera.position.set(0, 7, 17); camera.lookAt(0, 2, 0); placeRow(P, 3, 4.4);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(16, 1, 3), stdM('#3a3f47', 0.5)); belt.position.set(0, 0.9, -2); belt.receiveShadow = true; scene.add(belt);
+      const goods = ['Apfel', 'Buch', 'Ball', 'Saft', 'Mütze', 'Kuchen', 'Stifte', 'Socken', 'Puzzle', 'Kerze', 'Eis', 'Brot'];
+      const itemMesh = []; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), stdM(pick(['#ff6b6b', '#ffd23d', '#4dabf7', '#69db7c', '#b197fc']), 0.3)); m.position.set(-4 + k * 4, 2.2, -2); m.castShadow = true; scene.add(m); itemMesh.push(m); }
+      let k = -1, phase = 'next', t = 0.6, cur = null, order = 0; const ROUNDS = 6, ANS = 10, cols = ['#e5242f', '#1b9fd6', '#2eaa4f', '#f0a500'];
+      const next = () => {
+        k++; if (k >= ROUNDS) { ctx.done = true; return; }
+        const items = [0, 1, 2].map(() => ({ n: pick(goods), p: 1 + Math.floor(Math.random() * (k < 2 ? 9 : 19)) })), sum = items.reduce((a, b) => a + b.p, 0);
+        const opts = new Set([sum]); while (opts.size < 4) opts.add(Math.max(1, sum + pick([-10, -3, -2, -1, 1, 2, 3, 10])));
+        const o = shuffle([...opts]); cur = { items, sum, o: o.map(v => v + ' €'), a: o.indexOf(sum) };
+        itemMesh.forEach((m, j) => { m.material.color.set(pick(['#ff6b6b', '#ffd23d', '#4dabf7', '#69db7c', '#b197fc'])); m.position.x = -12 - j * 3; });
+        phase = 'ask'; t = ANS; order = 0;
+        P.forEach((p, i) => { p.ans = null; p.at = 0; ctx.clear(i); p.cpuT = rnd(2, ANS - 1.5); p.cpuA = Math.random() < [0.55, 0.7, 0.85][ctx.cpu] ? cur.a : pick([0, 1, 2, 3].filter(x => x !== cur.a)); ctx.pad(i, { title: 'Einkauf ' + (k + 1), hint: items.map(x => x.n + ' ' + x.p + ' €').join(' + '), quiz: true, labels: cur.o }); });
+        ctx.sfx('event');
+      };
+      return {
+        update(dt) {
+          t -= dt; itemMesh.forEach((m, j) => { m.position.x = lerp(m.position.x, -4 + j * 4, dt * 4); m.rotation.y += dt; });
+          if (phase === 'next' && t <= 0) next();
+          else if (phase === 'ask') {
+            P.forEach((p, i) => { if (p.ans != null) return; let a = null; if (p.human) { const n = ctx.takeAny(i, ['Q1', 'Q2', 'Q3', 'Q4']); if (n) a = +n.slice(1) - 1; } else if (ANS - t > p.cpuT) a = p.cpuA; if (a != null) { p.ans = a; p.at = ++order; ctx.sfx('select'); } });
+            if (t <= 0 || P.every(p => p.ans != null)) { phase = 'reveal'; t = 2.4; const right = P.filter(p => p.ans === cur.a).sort((a, b) => a.at - b.at); right.forEach((p, j) => { p.score += j === 0 ? 2 : 1; p.anim = 'happy'; }); P.forEach(p => { if (p.ans !== cur.a) p.anim = 'sad'; }); ctx.sfx(right.length ? 'coin' : 'buzz'); }
+          } else if (phase === 'reveal' && t <= 0) { P.forEach(p => p.anim = 'idle'); phase = 'next'; t = 0.3; }
+        },
+        hud(c, W, H) {
+          scoreBar(c, W, H, P, p => p.score + ' Punkte', { bottom: true }); if (!cur) return;
+          const bw = Math.min(980, W - 60), x = W / 2 - bw / 2;
+          c.fillStyle = 'rgba(255,250,240,.96)'; c.beginPath(); c.roundRect(x, 18, bw, 210, 24); c.fill(); c.lineWidth = 5; c.strokeStyle = '#b58be0'; c.stroke();
+          c.fillStyle = '#7b5aa6'; c.font = '900 18px Nunito, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('Einkauf ' + (k + 1) + ' / ' + ROUNDS, x + 22, 30); c.textAlign = 'right'; c.fillText(phase === 'ask' ? Math.ceil(t) + ' s' : '', x + bw - 22, 30);
+          c.fillStyle = '#3d2a6a'; c.font = '900 34px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText(cur.items.map(i => i.n + ' ' + i.p + ' €').join('  +  '), W / 2, 66);
+          cur.o.forEach((o, j) => { const ox = x + 22 + j * (bw - 44) / 4, ow = (bw - 44) / 4 - 12, show = phase === 'reveal'; c.fillStyle = show ? (j === cur.a ? '#5fcf5a' : 'rgba(0,0,0,.08)') : cols[j]; c.beginPath(); c.roundRect(ox, 130, ow, 70, 16); c.fill(); c.fillStyle = show && j !== cur.a ? '#9a7b45' : '#fff'; c.font = '900 32px Nunito, sans-serif'; c.textBaseline = 'middle'; c.fillText(o, ox + ow / 2, 166); });
+        },
+        result() { return bestOf(P); },
+        summary() { return P.map(p => p.name + ' ' + p.score).join(' · '); },
+      };
+    } },
+  // 15 Kisten-Stapler (Timing)
+  { id: 'stapel', name: 'Kisten-Stapler', type: 'ffa', duel: true, desc: 'Eine Kiste schwingt über deinem Stapel. Lass sie im richtigen Moment fallen. Wer in 30 Sekunden den höchsten Turm baut, gewinnt.', ctl: 'A drücken zum Fallenlassen', pad: { buttons: [{ b: 'A', label: 'Fallen lassen!' }] },
+    create(ctx) {
+      const { scene, camera, P } = ctx; mallStage(scene);
+      const n = P.length, gap = 7; let T = 30;
+      camera.position.set(0, 9, 24); camera.lookAt(0, 6, 0);
+      const boxGeo = new THREE.BoxGeometry(2.2, 1, 2.2);
+      P.forEach((p, k) => { p.x = (k - (n - 1) / 2) * gap; p.z = 3; p.cre.root.position.set(p.x, 0, 4.2); p.cre.root.rotation.y = Math.PI; p.cre.root.rotation.y = 0;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(3, 0.4, 3), stdM(p.color, 0.4)); base.position.set(p.x, 0.2, 0); base.receiveShadow = true; scene.add(base);
+        p.stack = [{ x: 0, w: 2.2 }]; p.cw = 2.2; p.mat = stdM(p.color, 0.35); p.swing = Math.random() * TAU; p.drop = null; p.cool = 0; p.boxes = [];
+        const hm = new THREE.Mesh(boxGeo, p.mat); hm.castShadow = true; scene.add(hm); p.hang = hm; p.cpuT = rnd(0.2, 0.9); });
+      return {
+        update(dt) {
+          T -= dt;
+          P.forEach((p, i) => {
+            const h = p.stack.length, top = p.stack[h - 1], sp = 1.6 + h * 0.18; p.swing += dt * sp;
+            const off = Math.sin(p.swing) * 2.6, hy = 0.9 + h * 1.0 + 2.2;
+            if (!p.drop) { p.hang.visible = true; p.hang.position.set(p.x + off, hy, 0);
+              let go = false; if (p.human) go = ctx.take(i, 'A'); else { p.cpuT -= dt; if (p.cpuT <= 0 && Math.abs(off - top.x) < [0.7, 0.4, 0.22][ctx.cpu] * Math.max(0.4, p.cw / 2.2)) go = true; }
+              if (go && T > 0) { p.drop = { x: off, y: hy, vy: 0 }; ctx.sfx('throw'); } }
+            else { const d = p.drop; d.vy -= 30 * dt; d.y += d.vy * dt; p.hang.position.set(p.x + d.x, d.y, 0); const land = 0.9 + h * 1.0 - 0.5;
+              if (d.y <= land) { const ov = Math.min(top.x + top.w / 2, d.x + p.cw / 2) - Math.max(top.x - top.w / 2, d.x - p.cw / 2);
+                if (ov > 0.35) { const cx = (Math.min(top.x + top.w / 2, d.x + p.cw / 2) + Math.max(top.x - top.w / 2, d.x - p.cw / 2)) / 2, nw = Math.min(p.cw, ov + (ov > p.cw - 0.15 ? 0.15 : 0)); const m = new THREE.Mesh(boxGeo, p.mat); m.castShadow = true; m.scale.x = nw / 2.2; m.position.set(p.x + cx, land, 0); scene.add(m); p.boxes.push(m); p.stack.push({ x: cx, w: nw }); p.cw = nw; p.hang.scale.x = nw / 2.2; p.score = p.stack.length - 1; ctx.sfx(ov > p.cw - 0.15 ? 'win' : 'chip'); p.anim = 'happy'; }
+                else { ctx.sfx('buzz'); p.anim = 'sad'; }
+                p.drop = null; p.cpuT = rnd(0.3, 1.2); setTimeout(() => { p.anim = 'idle'; }, 500); } }
+          });
+          const top = Math.max(...P.map(p => p.stack.length));
+          camera.position.y = lerp(camera.position.y, 9 + Math.max(0, top - 5) * 0.8, dt * 2); camera.lookAt(0, 6 + Math.max(0, top - 5) * 0.8, 0);
+          if (T <= 0 && P.every(p => !p.drop)) ctx.done = true;
+        },
+        hud(c, W, H) { scoreBar(c, W, H, P, p => p.score + ' Kisten'); if (!ctx.done) timerHud(c, W, H, T); },
+        result() { return bestOf(P); },
+      };
+    } },
+  // 16 Ballon-Pumpe (2 gegen 2, schütteln)
+  { id: 'ballon', name: 'Ballon-Pumpe', type: '2v2', desc: 'Jedes Team pumpt einen Riesenballon auf. Das Team, dessen Ballon zuerst platzt, gewinnt.', ctl: 'Handy schütteln oder A hämmern', pad: { shake: true, buttons: [{ b: 'A', label: 'Pumpen!' }] },
+    create(ctx) {
+      const { scene, camera, P, teams } = ctx; mallStage(scene);
+      camera.position.set(0, 7, 20); camera.lookAt(0, 4, 0);
+      const B = teams.map((tm, t) => { const col = P[tm[0]].color; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 30), new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.15, clearcoat: 1 })); m.position.set(t ? 6 : -6, 3, -2); m.castShadow = true; scene.add(m);
+        const knot = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 12), m.material); knot.rotation.x = Math.PI; scene.add(knot);
+        tm.forEach((i, k) => { P[i].x = (t ? 6 : -6) + (k ? 2 : -2); P[i].cre.root.position.set(P[i].x, 0, 2); });
+        return { m, knot, v: 0, t }; });
+      let winner = -1, popT = 0; const rate = [10, 14, 18][ctx.cpu];
+      return {
+        update(dt) {
+          if (winner < 0) P.forEach((p, i) => { const e = p.human ? ctx.shake(i) : (Math.random() < dt * 6 ? rate : 0); if (e > 0) { B[p.team].v += e * 0.0012; p.anim = 'walk'; ctx.sfx('pop'); } else if (Math.random() < dt * 3) p.anim = 'idle'; });
+          B.forEach(b => { const s = 1 + b.v * 3.2 + (winner === b.t ? 0 : Math.sin(ctx.time * 20) * b.v * 0.03); b.m.scale.setScalar(winner === b.t ? Math.max(0.001, b.m.scale.x - dt * 30) : s); b.m.position.y = 1.5 + s; b.knot.position.set(b.m.position.x, b.m.position.y - s - 0.2, b.m.position.z); if (b.v >= 1 && winner < 0) { winner = b.t; ctx.sfx('boom'); popT = 1; } });
+          if (winner >= 0) { popT -= dt; if (popT <= 0) ctx.done = true; }
+        },
+        hud(c, W, H) { scoreBar(c, W, H, P, p => Math.min(100, Math.round(B[p.team].v * 100)) + ' %'); },
+        result() { return winner >= 0 ? teams[winner] : []; },
       };
     } },
 ];

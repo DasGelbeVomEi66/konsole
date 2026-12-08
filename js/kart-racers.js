@@ -198,7 +198,7 @@ export function makeRacer(def) {
     const leg = C(0.14 * big, 0.28, def.kind === 'penguin' ? Sk : animal && !L.pants ? Sk : pants); leg.position.y = -0.22; hip.add(leg);
     if (def.kind === 'penguin') { const ft = S(0.16, plastic(L.beak)); ft.scale.set(1.2, 0.4, 1.7); ft.position.set(0, -0.48, 0.1); hip.add(ft); }
     else if (def.kind === 'dino' || def.kind === 'bear') { const ft = S(0.19 * big, Sk); ft.scale.set(1.05, 0.7, 1.3); ft.position.set(0, -0.46, 0.06); hip.add(ft); for (let i = -1; i <= 1; i++) { const cl = S(0.045, mat(def.kind === 'dino' ? '#f3e6c4' : '#4a2a14', { r: 0.4 })); cl.position.set(i * 0.08, -0.48, 0.3); hip.add(cl); } }
-    else { const sh1 = S(0.17, shoe); sh1.scale.set(1.05, 0.72, 1.55); sh1.position.set(0, -0.46, 0.07); hip.add(sh1); const so = CY(0.17, 0.17, 0.06, sole); so.scale.set(1.05, 1, 1.55); so.position.set(0, -0.56, 0.07); hip.add(so); }
+    else { const sh1 = S(0.17, shoe); sh1.scale.set(1.05, 0.72, 1.55); sh1.position.set(0, -0.46, 0.07); hip.add(sh1); const tongue = rbox(0.14, 0.08, 0.16, 0.03, mat(L.soles || '#ffffff', { r: 0.6 })); tongue.position.set(0, -0.36, 0.13); tongue.rotation.x = -0.4; hip.add(tongue); for (let l = 0; l < 3; l++) { const lc = rbox(0.16, 0.025, 0.03, 0.01, mat('#ffffff', { r: 0.5 })); lc.position.set(0, -0.355 + l * 0.02, 0.1 + l * 0.04); lc.rotation.x = -0.4; hip.add(lc); } const so = CY(0.17, 0.17, 0.06, sole); so.scale.set(1.05, 1, 1.55); so.position.set(0, -0.56, 0.07); hip.add(so); }
     P.legs.push(hip);
   }
   // Rumpf
@@ -227,9 +227,11 @@ export function makeRacer(def) {
     const up = C(0.1 * big, 0.2, sleeve); up.position.y = -0.14; shd.add(up);
     const el = new THREE.Group(); el.position.y = -0.3; shd.add(el);
     const lo = C(0.09 * big, 0.18, def.kind === 'kid' && !L.jacket ? Sk : sleeve); lo.position.y = -0.12; el.add(lo);
-    const hand = S(0.12 * big, handM); hand.scale.set(1, 1.05, 0.9); hand.position.y = -0.3; el.add(hand);
+    const hand = new THREE.Group(); hand.position.y = -0.3; el.add(hand); shd.hand = hand;
+    const palm = S(0.1 * big, handM); palm.scale.set(1.05, 1.0, 0.75); hand.add(palm);
+    if (!robot && def.kind !== 'penguin') { shd.fingers = []; for (let f = 0; f < 4; f++) { const fg = C(0.028 * big, 0.06, handM); fg.position.set((f - 1.5) * 0.045 * big, -0.1 * big, 0.02); fg.rotation.x = 0.35; hand.add(fg); shd.fingers.push(fg); } }
     if (L.gloves) { const cuff = CY(0.1, 0.1, 0.06, cloth(L.jacketTrim || L.gloves)); cuff.position.y = -0.21; el.add(cuff); }
-    const thumb = C(0.04, 0.06, handM); thumb.position.set(-s * 0.08, -0.26, 0.06); thumb.rotation.z = s * 0.6; el.add(thumb); shd.thumb = thumb;
+    const thumb = C(0.034, 0.06, handM); thumb.position.set(-s * 0.08, -0.27, 0.05); thumb.rotation.z = s * 0.6; el.add(thumb); shd.thumb = thumb;
     shd.el = el; shd.rotation.z = s * 0.15; P.arms.push(shd);
   }
   // Kopf
@@ -327,6 +329,20 @@ export function makeRacer(def) {
     if (P.tail) P.tail.rotation.y = 0.5;
   };
   P.stand();
+  // Animationen für die Party (gleiche Zustände wie die alten Inselfiguren)
+  P.anim = (t, st = 'idle') => {
+    body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1);
+    lL.rotation.set(0, 0, 0.06); lR.rotation.set(0, 0, -0.06); neck.rotation.set(0, 0, 0);
+    aL.rotation.set(0, 0, -0.18); aR.rotation.set(0, 0, 0.18); aL.el.rotation.set(-0.15, 0, 0); aR.el.rotation.set(-0.15, 0, 0);
+    if (st === 'walk' || st === 'run') { const f = st === 'run' ? 16 : 12, w = Math.sin(t * f); body.position.y = Math.abs(Math.cos(t * f)) * 0.1; lL.rotation.x = w * 0.75; lR.rotation.x = -w * 0.75; aL.rotation.x = -w * 0.8; aR.rotation.x = w * 0.8; aL.el.rotation.x = -0.6; aR.el.rotation.x = -0.6; body.rotation.z = w * 0.04; neck.rotation.y = w * 0.05; }
+    else if (st === 'happy') { const p = (t * 2.2) % 1, j = Math.sin(p * Math.PI); body.position.y = j * 0.9; lL.rotation.x = lR.rotation.x = -j * 0.6; aL.rotation.set(0, 0, -2.6); aR.rotation.set(0, 0, 2.6); aL.el.rotation.x = aR.el.rotation.x = 0; neck.rotation.x = -0.2; }
+    else if (st === 'sad') { body.scale.set(1, 0.97, 1); neck.rotation.set(0.5, Math.sin(t * 1.5) * 0.15, 0); aL.rotation.set(0.1, 0, -0.05); aR.rotation.set(0.1, 0, 0.05); body.rotation.x = 0.08; }
+    else if (st === 'spin') { body.rotation.y = t * 10; aL.rotation.z = -1.4; aR.rotation.z = 1.4; }
+    else if (st === 'pose') { P.stand(t); }
+    else { const b = Math.sin(t * 2.6); body.scale.set(1 + b * 0.012, 1 - b * 0.012, 1 + b * 0.012); neck.rotation.set(Math.sin(t * 0.9) * 0.05, Math.sin(t * 0.6) * 0.2, 0); aL.rotation.z = -0.18 - b * 0.03; aR.rotation.z = 0.18 + b * 0.03; }
+    if (P.tail) P.tail.rotation.y = Math.sin(t * 4) * 0.35;
+    if (P.bulb) P.bulb.material.emissiveIntensity = 1.8 + Math.sin(t * 6) * 0.8;
+  };
   return P;
 }
 
@@ -455,10 +471,10 @@ export function makeKartBody(def, body) {
 }
 
 // Porträts: Figur vor ihrem Kart, einmal gerendert
-let portraitCache = null;
-export function racerPortraits(list) {
-  if (portraitCache) return portraitCache;
-  portraitCache = {};
+const portraitCaches = {};
+export function racerPortraits(list, mode = 'kart') {
+  if (portraitCaches[mode]) return portraitCaches[mode];
+  const portraitCache = portraitCaches[mode] = {};
   try {
     const cv = document.createElement('canvas'); cv.width = cv.height = 400;
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -468,11 +484,11 @@ export function racerPortraits(list) {
     sc.environment = pm.fromScene(es, 0.04).texture;
     sc.environmentIntensity = 0.55; sc.add(new THREE.HemisphereLight('#ffffff', '#b8c4d0', 0.35)); const dl = new THREE.DirectionalLight('#fff1dc', 3.2); dl.position.set(3.5, 7, 5); dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); Object.assign(dl.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); dl.shadow.radius = 4; dl.shadow.bias = -0.0005; sc.add(dl); const fill = new THREE.DirectionalLight('#cfe0ff', 0.9); fill.position.set(-5, 2, 4); sc.add(fill); const rim = new THREE.DirectionalLight('#ffffff', 2.4); rim.position.set(-3, 4, -6); sc.add(rim);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.22 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
-    const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80); cam.position.set(0.5, 2.1, 7.4); cam.lookAt(0.35, 1.25, 0);
+    const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80); if (mode === 'bust') { cam.position.set(0.2, 2.35, 4.6); cam.lookAt(0, 1.75, 0); } else { cam.position.set(0.5, 2.1, 7.4); cam.lookAt(0.35, 1.25, 0); }
     for (const d of list) {
       const grp = new THREE.Group(); sc.add(grp);
-      const kb = new THREE.Group(); makeKartBody(d, kb); kb.scale.setScalar(0.55); kb.position.set(1.55, 0, -1.8); kb.rotation.y = -0.75; grp.add(kb);
-      const rc = makeRacer(d); rc.stand(); rc.root.position.set(-0.35, 0, 0.7); rc.root.rotation.y = 0.3; grp.add(rc.root);
+      if (mode !== 'bust') { const kb = new THREE.Group(); makeKartBody(d, kb); kb.scale.setScalar(0.55); kb.position.set(1.55, 0, -1.8); kb.rotation.y = -0.75; grp.add(kb); }
+      const rc = makeRacer(d); rc.stand(); if (mode === 'bust') { rc.anim(0.3, 'idle'); rc.root.rotation.y = 0.25; } else { rc.root.position.set(-0.35, 0, 0.7); rc.root.rotation.y = 0.3; } grp.add(rc.root);
       r.render(sc, cam); portraitCache[d.id] = cv.toDataURL(); sc.remove(grp);
       grp.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     }

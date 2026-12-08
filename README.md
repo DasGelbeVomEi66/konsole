@@ -44,10 +44,14 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 
 ## Insel-Party
 
-- Brettspiel auf einer Insel mit rund 270 Feldern auf mehreren Ebenen (Vulkanspirale, Baumwipfelpfad, Rutsche, Holzstege) für 1 bis 4 Spieler, fehlende Plätze übernehmen Computer. Jedes Handy wird über den QR-Code gekoppelt (Spieler 1 bis 4).
+- Zwei Spielbretter: das Kaufhaus Kunterbunt (drei Etagen um einen Brunnen, Rolltreppen, Glasaufzug, Brücke über den Brunnen, Regenbogen-Glaskuppel) und die Vulkaninsel.
+- Gespielt wird mit den acht Fahrern aus dem Kart-Kanal.
+- Roccos Fundgrube: Wer am Laden des Waschbären vorbeikommt, kann ihn für 5 Münzen einem Mitspieler Münzen klauen lassen oder für 30 Münzen einen Stern.
+- Vulkaninsel: rund 270 Felder auf mehreren Ebenen (Vulkanspirale, Baumwipfelpfad, Rutsche, Holzstege) für 1 bis 4 Spieler, fehlende Plätze übernehmen Computer. Jedes Handy wird über den QR-Code gekoppelt (Spieler 1 bis 4).
 - 10, 15 oder 20 Runden. Würfeln durch Schütteln des Handys (oder Taste). Münzen sammeln, Sterne für 20 Münzen kaufen.
 - Felder: Plus, Minus, Ereignis, Glück, Pech, Laden, Duell. Gegenstände: Doppelwürfel, Dreifachwürfel, Klauhand, Kompassmuschel, Tauschmuschel, Fallennetz.
-- Nach jeder Runde ein Minispiel (jeder gegen jeden, 2 gegen 2 oder 1 gegen 3, je nach Feldfarben). 14 Minispiele, davon 2 mit Allgemeinwissen.
+- Nach jeder Runde ein Minispiel (jeder gegen jeden, 2 gegen 2 oder 1 gegen 3, je nach Feldfarben). 18 Minispiele, davon 3 mit Wissen oder Rechnen. Neu: Einkaufswagen-Schubsen, Kassen-Blitz, Kisten-Stapler und Ballon-Pumpe.
+- Vor dem Minispiel fährt die Kamera weit heraus, ein Roulette wählt das Spiel, eine Kreisblende führt hinein.
 - Die letzten 5 Runden sind der Endspurt, am Ende gibt es 3 Bonus-Sterne.
 
 ## Casino-Kanal

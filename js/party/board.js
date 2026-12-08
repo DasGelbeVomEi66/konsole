@@ -1,7 +1,10 @@
 // Insel-Party: Brettspiel für 1 bis 4 Spieler (Rest Computer). Würfeln durch Schütteln, Münzen, Sterne, Minispiele.
 import * as THREE from '../../lib/three.module.min.js';
-import { CREATURES, makeCreature, creaturePortraits, toon, outline } from './creatures.js';
+import { toon, outline } from './creatures.js';
+import { RACERS as CREATURES, makeRacer as makeCreature, racerPortraits } from '../kart-racers.js';
 import { GAMES, runMinigame } from './minigames.js';
+import { createPost, renderWithPost } from '../post.js';
+import { buildMall, MALL_NAME } from './mall.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,7 +26,7 @@ const ITEMS = {
 const SPACE = {
   blue: { col: '#2f8fe8', label: 'Plus' }, red: { col: '#e8434a', label: 'Minus' }, event: { col: '#36b85a', label: 'Ereignis' },
   shop: { col: '#9b59d0', label: 'Laden' }, duel: { col: '#f07c2a', label: 'Duell' }, lucky: { col: '#f4c430', label: 'Glück' },
-  bad: { col: '#3a3350', label: 'Pech' }, start: { col: '#2f8fe8', label: 'Start' },
+  bad: { col: '#3a3350', label: 'Pech' }, start: { col: '#2f8fe8', label: 'Start' }, thief: { col: '#4a3a6a', label: 'Rocco' },
 };
 
 // ---------- Inselform und Gelände ----------
@@ -51,6 +54,7 @@ function iconTex(type) {
     else if (type === 'red') bar(30, 52, 68, 24);
     else if (type === 'event') { c.font = '900 84px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 64, 70); }
     else if (type === 'shop') { c.beginPath(); c.roundRect(34, 48, 60, 50, 10); c.fill(); c.lineWidth = 8; c.beginPath(); c.arc(64, 48, 16, Math.PI, 0); c.stroke(); }
+    else if (type === 'thief') { c.fillStyle = '#1d1f24'; c.beginPath(); c.ellipse(64, 60, 46, 16, 0, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(46, 60, 8, 0, TAU); c.arc(82, 60, 8, 0, TAU); c.fill(); c.fillStyle = '#ffd23d'; c.beginPath(); c.arc(64, 94, 12, 0, TAU); c.fill(); }
     else if (type === 'duel') { c.lineWidth = 12; c.beginPath(); c.moveTo(34, 34); c.lineTo(94, 94); c.moveTo(94, 34); c.lineTo(34, 94); c.stroke(); }
     else if (type === 'lucky') { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.arc(64 + Math.cos(a) * 17, 64 + Math.sin(a) * 17, 17, 0, TAU); c.fill(); } }
     else if (type === 'bad') { c.beginPath(); c.arc(50, 60, 18, 0, TAU); c.arc(74, 56, 22, 0, TAU); c.arc(90, 66, 14, 0, TAU); c.fill(); c.fillStyle = '#ffd23d'; c.beginPath(); c.moveTo(66, 74); c.lineTo(56, 98); c.lineTo(68, 94); c.lineTo(62, 114); c.lineTo(80, 86); c.lineTo(68, 88); c.lineTo(74, 74); c.fill(); }
@@ -352,7 +356,9 @@ function numberSprite() {
   return { sp, set(n, col = '#1b5fae') { c.clearRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 56, 0, TAU); c.fill(); c.strokeStyle = col; c.lineWidth = 10; c.stroke(); c.fillStyle = col; c.font = '900 72px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), 64, 70); tex.needsUpdate = true; } };
 }
 
-const CSS = `.pt{position:absolute;top:0;right:0;bottom:0;left:0;background:#7fd0f0;overflow:hidden;font-family:Nunito,sans-serif}.pt canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
+const CSS = `.pt-iris{position:absolute;top:0;right:0;bottom:0;left:0;z-index:40;pointer-events:none;background:radial-gradient(circle at 50% 50%,#3a1f6a,#120a2a 70%);clip-path:circle(0% at 50% 50%);transition:clip-path .9s cubic-bezier(.6,0,.4,1)}.pt-iris.on{clip-path:circle(80% at 50% 50%)}.pt-iris.fast{transition:none}
+.pt-roul{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s;z-index:35;background:#fffaf0;border:6px solid #fff;border-radius:34px;box-shadow:0 24px 70px rgba(30,10,60,.45);padding:22px 40px 28px;text-align:center;font-family:Nunito,sans-serif;min-width:min(620px,86vw)}.pt-roul.on{transform:translate(-50%,-50%) scale(1);opacity:1}.pt-roul .ty{display:inline-block;background:#ff7a3d;color:#fff;font-weight:900;border-radius:999px;padding:4px 16px;font-size:16px}.pt-roul h2{margin:6px 0 14px;font-size:44px;font-weight:900;color:#7b3fc8}.pt-roul .win{height:86px;border-radius:22px;background:linear-gradient(#f3e9ff,#e3d2ff);display:grid;place-items:center;font-size:40px;font-weight:900;color:#3d2a6a;overflow:hidden;box-shadow:inset 0 4px 0 rgba(0,0,0,.06)}.pt-roul .win.hit{background:linear-gradient(#fff2b0,#ffd23d);color:#5c3a00;animation:ptpulse .5s ease 2}@keyframes ptpulse{50%{transform:scale(1.06)}}
+.pt{position:absolute;top:0;right:0;bottom:0;left:0;background:#7fd0f0;overflow:hidden;font-family:Nunito,sans-serif}.pt canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
 .pt-card{position:absolute;width:min(21vw,270px);background:rgba(255,255,255,.92);border-radius:22px;border:4px solid #fff;box-shadow:0 8px 22px rgba(0,0,0,.18);display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;transition:transform .25s,box-shadow .25s}
 .pt-card img{width:58px;height:58px;border-radius:16px;background:#fff6e0}.pt-card .nm{font-weight:900;font-size:17px;color:#3d4145;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pt-card .st{display:flex;gap:12px;font-weight:900;font-size:20px;color:#4c5054}
 .pt-card .st span{display:flex;align-items:center;gap:4px}.pt-card .rk{position:absolute;top:-12px;right:-8px;width:34px;height:34px;border-radius:50%;background:#3d4145;color:#fff;font-weight:900;display:grid;place-items:center;font-size:17px;border:3px solid #fff}
@@ -387,7 +393,7 @@ const CSS = `.pt{position:absolute;top:0;right:0;bottom:0;left:0;background:#7fd
 function open(box, K) {
   if (!document.getElementById('pt-css')) { const s = document.createElement('style'); s.id = 'pt-css'; s.textContent = CSS; document.head.appendChild(s); }
   box.innerHTML = `<div class="pt"><canvas id="pt-gl"></canvas><canvas id="pt-hud"></canvas><div id="pt-cards"></div><div class="pt-round" id="pt-round" style="display:none"></div>
-    <div class="pt-banner" id="pt-banner"></div><div class="pt-dlg" id="pt-dlg"><h3 id="pt-dh"></h3><p id="pt-dp"></p><div class="pt-opts" id="pt-do"></div></div>
+    <div class="pt-iris" id="pt-iris"></div><div class="pt-roul" id="pt-roul"></div><div class="pt-banner" id="pt-banner"></div><div class="pt-dlg" id="pt-dlg"><h3 id="pt-dh"></h3><p id="pt-dp"></p><div class="pt-opts" id="pt-do"></div></div>
     <div class="pt-ov on" id="pt-ov"><div class="pt-panel" id="pt-panel"></div></div></div>`;
   const q = s => box.querySelector(s);
   const glCv = q('#pt-gl'), hud = q('#pt-hud'), hc = hud.getContext('2d'), ov = q('#pt-ov'), panel = q('#pt-panel');
@@ -396,9 +402,14 @@ function open(box, K) {
   catch (e) { panel.innerHTML = '<h2>Insel-Party</h2><p>WebGL ist in diesem Browser nicht verfügbar.</p><button class="hv pt-b" id="pt-x">Zurück</button>'; q('#pt-x').onclick = () => K.closeChannel(); return {}; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const portraits = creaturePortraits();
+  const portraits = racerPortraits(CREATURES, 'bust');
+  // Nachbearbeitung wie im Kart-Kanal, Qualität passt sich der Bildrate an
+  let pq = K.store.get('pt-quality', 2), fpsA = 0, fpsN = 0;
+  const post = createPost(renderer, () => pq);
+  function postSize() { const pr = Math.min(devicePixelRatio || 1, 1.6) * (pq >= 2 ? 1 : 0.8); renderer.setPixelRatio(pr); post.rt.samples = pq >= 2 ? 4 : 0; post.rt.dispose(); renderer.setSize(W, H, false); post.setSize(Math.round(W * pr), Math.round(H * pr)); }
+  function draw(sc, cam) { if (pq >= 1) renderWithPost(renderer, post, sc, cam); else { renderer.setRenderTarget(null); renderer.render(sc, cam); } }
   let W = 1, H = 1, dpr = 1, alive = true, paused = false, view = null, time = 0;
-  function resize() { W = box.clientWidth; H = box.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2); renderer.setSize(W, H, false); hud.width = W * dpr; hud.height = H * dpr; if (view && view.resize) view.resize(W, H); }
+  function resize() { W = box.clientWidth; H = box.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2); renderer.setSize(W, H, false); hud.width = W * dpr; hud.height = H * dpr; postSize(); if (view && view.resize) view.resize(W, H); }
 
   // ---------- Eingabe pro Handy (Handy 1 = auch Tastatur/Maus) ----------
   const inp = {}; for (let p = 1; p <= 4; p++) inp[p] = { btn: {}, edges: [], shake: 0, shakeHit: 0, tx: 0, ty: 0, tT: 0 };
@@ -412,7 +423,7 @@ function open(box, K) {
   }
   const env = {
     THREE, renderer, box, K, portraits, PCOL, inp,
-    setView(v) { view = v; if (v && v.resize) v.resize(W, H); },
+    setView(v) { view = v; if (v && v.resize) v.resize(W, H); }, draw,
     hud: () => ({ c: hc, W, H, dpr }),
     wait, setPad, alive: () => alive, paused: () => paused, onEdge(f) { listeners.add(f); return () => listeners.delete(f); },
     banner, makeCreature, CREATURES,
@@ -456,7 +467,7 @@ function open(box, K) {
 
   // ---------- Setup ----------
   let G = null; // Spielzustand
-  const setup = { humans: 1, rounds: 10, cpu: 1, picks: [], cur: [0, 1, 2, 3], ready: [false, false, false, false] };
+  const setup = { board: K.store.get('pt-board', 'mall'), humans: 1, rounds: 10, cpu: 1, picks: [], cur: [0, 1, 2, 3], ready: [false, false, false, false] };
   function screen(html) { ov.classList.add('on'); ov.classList.remove('glass'); panel.innerHTML = html; }
   function bind(sel, fn) { panel.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el))); }
   function qrBlock() {
@@ -470,12 +481,14 @@ function open(box, K) {
     if (setup.humans > Math.max(n, 1)) setup.humans = Math.max(n, 1);
     screen(`<h2>Insel-Party</h2><p>Würfeln, Münzen sammeln, Sterne kaufen. Wer am Ende die meisten Sterne hat, gewinnt.</p>
       <h3>Wie viele spielen mit?</h3><div class="pt-row">${[1, 2, 3, 4].map(k => `<button class="hv pt-b${k === setup.humans ? ' sel' : ''}" data-h="${k}" ${k > Math.max(n, 1) ? 'style="opacity:.45"' : ''}>${k} ${k === 1 ? 'Spieler' : 'Spieler'}<small>${4 - k} Computer</small></button>`).join('')}</div>
+      <h3>Spielbrett</h3><div class="pt-row">${[['mall', MALL_NAME, 'Drei Etagen, Aufzug, Rocco'], ['island', 'Vulkaninsel', 'Strand, Dschungel, Vulkan']].map(([k, n, d]) => `<button class="hv pt-b${setup.board === k ? ' sel' : ''}" data-bd="${k}">${n}<small>${d}</small></button>`).join('')}</div>
       <h3>Runden</h3><div class="pt-row">${[10, 15, 20].map(r => `<button class="hv pt-b${r === setup.rounds ? ' sel' : ''}" data-r="${r}">${r} Runden<small>ca. ${Math.round(r * 2.6)} Min.</small></button>`).join('')}</div>
       <h3>Computer-Stärke</h3><div class="pt-row">${['Leicht', 'Mittel', 'Schwer'].map((d, i) => `<button class="hv pt-b${i === setup.cpu ? ' sel' : ''}" data-c="${i}">${d}</button>`).join('')}</div>
       <div class="pt-row" style="margin-top:14px"><button class="hv pt-b big" id="pt-go">Figuren wählen</button><button class="hv pt-b" id="pt-back">Zurück zum Menü</button></div>
       ${qrBlock()}`);
     bind('[data-h]', el => { const k = +el.dataset.h; if (k > Math.max(K.players().length, 1)) { K.toast('Dafür braucht es ' + k + ' verbundene Handys'); return; } setup.humans = k; showTitle(); });
     bind('[data-r]', el => { setup.rounds = +el.dataset.r; showTitle(); });
+    bind('[data-bd]', el => { setup.board = el.dataset.bd; K.store.set('pt-board', setup.board); showTitle(); });
     bind('[data-c]', el => { setup.cpu = +el.dataset.c; showTitle(); });
     bind('#pt-go', showChars);
     bind('#pt-back', () => K.closeChannel());
@@ -517,7 +530,8 @@ function open(box, K) {
   const coinFx = [];
   function buildScene() {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, W / H, 0.5, 2600);
-    world = buildWorld(scene); board = buildBoard(scene, world); decorate(scene, world, board);
+    if (setup.board === 'mall') { const M = buildMall(scene, { SPACE, iconTex, renderer }); world = M.W; board = M.board; }
+    else { world = buildWorld(scene); board = buildBoard(scene, world); decorate(scene, world, board); }
     trophyMesh = makeTrophy(); scene.add(trophyMesh);
     diceObj = makeDice(); diceObj.m.visible = false; scene.add(diceObj.m);
     numSp = numberSprite(); numSp.sp.visible = false; scene.add(numSp.sp);
@@ -539,12 +553,13 @@ function open(box, K) {
       for (let i = coinFx.length - 1; i >= 0; i--) if (coinFx[i].dead) coinFx.splice(i, 1);
       // Kamera
       let want, look;
-      if (camMode === 'over') { look = new THREE.Vector3(0, 0, 4); want = new THREE.Vector3(Math.sin(time * 0.05) * 30, 150, 150); }
+      if (camMode === 'over') { if (world.overCam) { look = world.overCam.look.clone(); want = world.overCam.pos.clone(); want.x += Math.sin(time * 0.05) * 18; } else { look = new THREE.Vector3(0, 0, 4); want = new THREE.Vector3(Math.sin(time * 0.05) * 30, 150, 150); } }
+      else if (camMode === 'wide') { look = world.overCam ? world.overCam.look.clone() : new THREE.Vector3(0, 0, 4); want = (world.overCam ? world.overCam.pos.clone() : new THREE.Vector3(0, 150, 150)).multiplyScalar(1.12); want.x += Math.sin(time * 0.3) * 30; }
       else { look = camTarget.clone(); want = camTarget.clone().add(new THREE.Vector3(0, 17, 21)); }
       camPos.lerp(want, Math.min(1, dt * 2.5)); camLook.lerp(look, Math.min(1, dt * 3.5));
       camera.position.copy(camPos); camera.lookAt(camLook);
     },
-    render() { renderer.render(scene, camera); hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, hud.width, hud.height); },
+    render() { draw(scene, camera); hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, hud.width, hud.height); },
   };
   function follow(pl) { camMode = 'follow'; camTarget.copy(pl.cre.root.position); }
   function coinBurst(pl, n, up) {
@@ -614,6 +629,16 @@ function open(box, K) {
   // ---------- Bewegung ----------
   async function hop(pl, to) {
     const from = board.nodes[pl.node];
+    if (from.liftTo === to && from.liftCurve && world.lift) {
+      // Glasaufzug: Kabine holt die Figur ab und fährt hoch
+      const L2 = world.lift; L2.busy = true; pl.moving = true; pl.anim = 'idle'; Sound.play('pop');
+      const c = from.liftCurve; let t = 0, last = performance.now(), y0 = L2.cab.position.y;
+      await new Promise(res => { const iv = setInterval(() => { const now = performance.now(), d = now - last; last = now; if (!alive) { clearInterval(iv); res(); return; } if (paused) return; t += Math.min(100, d) / 3400;
+        const k = Math.min(1, t); const p = c.getPoint(k); pl.cre.root.position.set(p.x, p.y + 0.4, p.z); camTarget.copy(p);
+        L2.cab.position.y = k < 0.2 ? lerp(y0, from.y + 0.3, k / 0.2) : from.y + 0.3 + (board.nodes[to].y - from.y) * Math.min(1, Math.max(0, (k - 0.25) / 0.5));
+        if (k >= 1) { clearInterval(iv); res(); } }, 16); });
+      L2.busy = false; pl.node = to; pl.moving = false; Sound.play('chip'); return;
+    }
     if (from.slideTo === to && from.slideCurve) {
       pl.moving = true; pl.anim = 'happy'; Sound.play('whoosh'); let t = 0, last = performance.now();
       await new Promise(res => { const iv = setInterval(() => { const now = performance.now(), d = now - last; last = now; if (!alive) { clearInterval(iv); res(); return; } if (paused) return; t += Math.min(100, d) / 1800; const k = Math.min(1, t); const p = from.slideCurve.getPoint(k), q = from.slideCurve.getPoint(Math.min(1, k + 0.01)); pl.cre.root.position.copy(p); pl.face = Math.atan2(q.x - p.x, q.z - p.z); camTarget.copy(p); if (k >= 1) { clearInterval(iv); res(); } }, 16); });
@@ -650,6 +675,7 @@ function open(box, K) {
       p.copy(pl.cre.root.position); numSp.sp.position.set(p.x, p.y + 3.6, p.z); numSp.set(steps, pl.color);
       if (G.trophyNode === pl.node) { numSp.sp.visible = false; await trophyOffer(pl); numSp.sp.visible = true; }
       if (n.type === 'shop' && steps > 0) { numSp.sp.visible = false; await shop(pl, true); numSp.sp.visible = true; }
+      if (n.type === 'thief' && steps > 0) { numSp.sp.visible = false; await thiefVisit(pl); follow(pl); numSp.sp.visible = true; }
     }
     numSp.sp.visible = false;
   }
@@ -684,6 +710,7 @@ function open(box, K) {
       case 'bad': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; pl.stats.events++; await badSpace(pl); break;
       case 'shop': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; await shop(pl, false); break;
       case 'duel': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; await duel(pl); break;
+      case 'thief': pl.lastColor = Math.random() < 0.5 ? 'blue' : 'red'; await thiefVisit(pl); break;
     }
     pl.anim = 'idle';
   }
@@ -729,6 +756,37 @@ function open(box, K) {
     if (i >= keys.length) return;
     addCoins(pl, -ITEMS[keys[i]].price); pl.items.push(keys[i]); cards(); Sound.play('pickup');
   }
+  // Rocco, der diebische Waschbär: klaut gegen Bezahlung Münzen oder einen Stern bei einem Mitspieler
+  const STEAL_COINS = 5, STEAL_STAR = 30;
+  async function thiefVisit(pl) {
+    Sound.play('event');
+    const victimsC = G.players.filter(o => o !== pl && o.coins > 0), victimsS = G.players.filter(o => o !== pl && o.trophies > 0);
+    const opts = [];
+    if (pl.coins >= STEAL_COINS && victimsC.length) opts.push({ k: 'c', label: 'Münzen klauen', sub: STEAL_COINS + ' Münzen für Rocco, er holt 5 bis 15 zurück' });
+    if (pl.coins >= STEAL_STAR && victimsS.length) opts.push({ k: 's', label: 'Einen Stern klauen', sub: STEAL_STAR + ' Münzen für Rocco' });
+    opts.push({ k: 'x', label: 'Weitergehen' });
+    if (world.rocco) { const p = new THREE.Vector3(); world.rocco.getWorldPosition(p); camMode = 'follow'; camTarget.copy(p); }
+    if (opts.length === 1) { await say('Roccos Fundgrube', `Rocco schaut ${pl.name} an. Für ein Geschäft reichen die Münzen nicht.`, 1800); return; }
+    const i = await ask(pl, 'Roccos Fundgrube', 'Hehehe! Soll ich für dich jemandem etwas stibitzen?', opts.map(o => ({ label: o.label, sub: o.sub })), () => {
+      const s2 = opts.findIndex(o => o.k === 's'), c2 = opts.findIndex(o => o.k === 'c');
+      if (s2 >= 0 && Math.random() < 0.8) return s2;
+      if (c2 >= 0 && Math.random() < [0.4, 0.6, 0.75][G.cpu]) return c2;
+      return opts.length - 1;
+    });
+    const ch = opts[i].k; if (ch === 'x') return;
+    const pool = ch === 's' ? victimsS : victimsC;
+    const vi = await ask(pl, 'Roccos Fundgrube', ch === 's' ? 'Wem soll ich einen Stern klauen?' : 'Wem soll ich Münzen klauen?', pool.map(o => ({ label: o.name, sub: o.trophies + ' Sterne · ' + o.coins + ' Münzen' })), () => {
+      const best = [...pool].sort((a, b) => ch === 's' ? b.trophies - a.trophies || b.coins - a.coins : b.coins - a.coins)[0]; return pool.indexOf(best);
+    });
+    const v = pool[vi];
+    addCoins(pl, -(ch === 's' ? STEAL_STAR : STEAL_COINS));
+    banner('Rocco schleicht los …', '', 1500); Sound.play('whoosh');
+    if (world.rocco) world.rocco.userData.sneak = 1.8;
+    follow(v); await wait(1700);
+    if (ch === 's') { v.trophies--; pl.trophies++; Sound.play('trophy'); v.anim = 'sad'; cards(); await say('Rocco', `Rocco klaut ${v.name} einen Stern und bringt ihn ${pl.name}!`, 2200); }
+    else { const n = Math.min(v.coins, 5 + Math.floor(Math.random() * 11)); addCoins(v, -n); v.anim = 'sad'; await wait(500); follow(pl); addCoins(pl, n); pl.anim = 'happy'; await say('Rocco', `Rocco stibitzt ${n} Münzen von ${v.name} für ${pl.name}.`, 1900); }
+    v.anim = 'idle'; pl.anim = 'idle';
+  }
   async function duel(pl) {
     const others = G.players.filter(o => o !== pl);
     Sound.play('event');
@@ -739,6 +797,7 @@ function open(box, K) {
     await say('Duell', `${pl.name} gegen ${opp.name} um ${wager} Münzen!`, 1600);
     const games = GAMES.filter(g => g.duel);
     const game = pick(games);
+    await miniIntro(game, 'duel');
     const res = await playMini(game, [pl, opp], 'duel');
     env.setView(boardView); Sound.music('party'); follow(pl);
     const win = res.winners.length === 1 ? res.winners[0] : null;
@@ -776,7 +835,7 @@ function open(box, K) {
   // ---------- Zug ----------
   async function turn(pl) {
     G.active = pl; cards(); follow(pl); idleAll(pl);
-    banner(pl.name + ' ist dran', pl.human ? 'Spieler ' + pl.phone : 'Computer', 1300); await wait(1400);
+    banner(pl.name + ' ist dran', pl.human ? 'Spieler ' + pl.phone : 'Computer', 1800); await wait(1900);
     let dice = 1;
     if (pl.items.length) {
       const opts = [{ label: 'Würfeln' }].concat(pl.items.map(k => ({ label: ITEMS[k].name, sub: ITEMS[k].desc })));
@@ -797,19 +856,34 @@ function open(box, K) {
     cards();
   }
 
+  // Kreisblende zwischen Brett und Minispiel
+  async function iris(close, fast) { const el = q('#pt-iris'); el.classList.toggle('fast', !!fast); el.classList.toggle('on', close); if (!fast) await wait(950); }
+  // Nach der Runde: Kamera fährt weit heraus, dann dreht sich das Minispiel-Roulette
+  async function miniIntro(game, mode) {
+    camMode = 'wide'; banner('Alle sind gezogen!', 'Zeit für ein Minispiel', 2300); Sound.play('fanfare'); await wait(2800);
+    const sameType = GAMES.filter(g => g.type === game.type || (mode === 'duel' && g.duel));
+    const names = sameType.map(g => g.name).sort(() => Math.random() - 0.5); if (!names.includes(game.name)) names.push(game.name);
+    const el = q('#pt-roul'); el.innerHTML = `<span class="ty">${{ ffa: 'Jeder gegen jeden', '2v2': '2 gegen 2', '1v3': '1 gegen 3', duel: 'Duell' }[mode]}</span><h2>Minispiel!</h2><div class="win" id="pt-rw"></div>`; el.classList.add('on');
+    const w = el.querySelector('#pt-rw'); const end = names.indexOf(game.name) + names.length * 3;
+    for (let i = 0; i <= end; i++) { w.textContent = names[i % names.length]; Sound.play('tick'); await wait(55 + Math.pow(Math.max(0, i - end + 12), 2) * 3.2); }
+    w.classList.add('hit'); Sound.play('win'); await wait(1600);
+    el.classList.remove('on'); await wait(300);
+  }
   async function playMini(game, players, mode) {
+    await iris(true); setTimeout(() => iris(false), 700);
     K.send({ t: 'mode', m: 'pad', cfg: { title: 'Minispiel', hint: 'Gleich geht es los …' } });
     q('#pt-cards').style.display = 'none'; q('#pt-round').style.visibility = 'hidden'; dialogHide();
     let res;
     try { res = await runMinigame(env, game, players, mode); }
     finally { q('#pt-cards').style.display = ''; q('#pt-round').style.visibility = ''; }
     players.forEach(p => p.anim = 'idle');
+    await iris(true); setTimeout(() => iris(false), 500);
     return res;
   }
 
   async function gameLoop() {
     cards(); camMode = 'over';
-    banner('Insel-Party', G.rounds + ' Runden', 2400); await wait(2600);
+    banner(setup.board === 'mall' ? MALL_NAME : 'Vulkaninsel', G.rounds + ' Runden', 2400); await wait(2600);
     // Reihenfolge auswürfeln
     await say('Reihenfolge', 'Wer am höchsten würfelt, fängt an.', 1600);
     const rolls = [];
@@ -835,6 +909,7 @@ function open(box, K) {
       const game = pick(pool.length ? pool : GAMES.filter(g => g.type === mode));
       G.lastGames.push(game.id); if (G.lastGames.length > 5) G.lastGames.shift();
       const ordered = mode === 'ffa' ? G.players : teams[0].concat(teams[1]);
+      await miniIntro(game, mode);
       const res = await playMini(game, ordered, mode);
       env.setView(boardView); Sound.music('party'); camMode = 'over';
       for (const w of res.winners) { addCoins(w, 10, true); w.stats.mgCoins += 10; w.stats.mgWins++; }
@@ -875,7 +950,7 @@ function open(box, K) {
     env.setView({ resize() { cam.aspect = W / H; cam.updateProjectionMatrix(); }, update(dt) {
       ranks.forEach((p, i) => p.pod.anim(time + i, i === 0 ? 'happy' : i === 3 ? 'sad' : 'idle'));
       tro.rotation.y = time; conf.forEach(c => { c.m.position.y -= c.v * dt; c.m.rotation.x += c.s * dt; c.m.rotation.y += c.s * dt * 0.7; if (c.m.position.y < 0) c.m.position.y = 18; });
-    }, render() { renderer.render(sc, cam); hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, hud.width, hud.height); } });
+    }, render() { draw(sc, cam); hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, hud.width, hud.height); } });
     q('#pt-cards').innerHTML = ''; q('#pt-round').style.display = 'none';
     Sound.play('record'); banner(ranks[0].name + ' gewinnt!', ranks[0].trophies + ' Sterne · ' + ranks[0].coins + ' Münzen', 4000);
     await wait(4200);
@@ -894,7 +969,7 @@ function open(box, K) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   resize(); addEventListener('resize', resize);
-  window.__pt = () => ({ G, setup, env, board });
+  window.__pt = () => ({ G, setup, env, board, startGame, world, setCam: (m, x, y, z) => { camMode = m; if (x != null) camTarget.set(x, y, z); } });
   window.__ptMini = (id, mode) => { ov.classList.remove('on'); return runMinigame(env, GAMES.find(g => g.id === id), CREATURES.slice(0, mode === 'duel' ? 2 : 4).map((d, i) => ({ def: d, name: d.name, color: PCOL[i], human: false, phone: 0 })), mode).then(r => r.winners.map(w => w.name)); };
   showTitle();
 
@@ -902,7 +977,7 @@ function open(box, K) {
     onFrame(dt) {
       if (paused) { if (view) view.render(); return; }
       time += dt;
-      if (view) { view.update(dt); view.render(); }
+      if (view) { view.update(dt); view.render(); fpsA += dt; fpsN++; if (fpsA > 5) { const f = fpsN / fpsA; fpsA = fpsN = 0; if (f < 30 && pq > 0) { pq--; K.store.set('pt-quality', pq); postSize(); } } }
       // Schütteln über Schwelle als Ereignis
       for (let p = 1; p <= 4; p++) { const I = inp[p]; if (I.shake > 16 && performance.now() - I.shakeHit > 600) { I.shakeHit = performance.now(); pressEdge(p, 'SHAKE'); } I.shake *= 0.85; }
     },
