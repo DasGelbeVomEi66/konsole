@@ -179,20 +179,27 @@ export function buildStadium(o) {
   }
   anim.push(t => flags.forEach((f, i) => { f.rotation.y = 0.6 + Math.sin(t * 2 + i) * 0.35; }));
 
-  // Becken unter dem Gleitflug
+  buildPools(o, false);
+
+  return { screen, cheer: () => cheerT };
+}
+
+// Becken unter Gleitflug-Lücken (Stadion: Becken mit Fontänen, Wiese: Teich)
+export function buildPools(o, natural) {
+  const { group, anim, N, P, T, HW, baseY, def } = o;
   for (const [ga, gb] of def.gaps || []) {
     const k0 = Math.floor(ga * N), k1 = Math.floor(gb * N), km = Math.floor((k0 + k1) / 2);
     const len = Math.hypot(P[k1].x - P[k0].x, P[k1].z - P[k0].z), yaw = Math.atan2(T[km].x, T[km].z);
     const pool = new THREE.Group(); pool.position.set(P[km].x, baseY, P[km].z); pool.rotation.y = yaw; group.add(pool);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ color: '#1aa3e0', roughness: 0.08, metalness: 0.2, emissive: '#05365a', emissiveIntensity: 0.4 }));
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshPhysicalMaterial({ color: natural ? '#2a8fb0' : '#1aa3e0', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#05365a', emissiveIntensity: natural ? 0.15 : 0.4 }));
     water.rotation.x = -Math.PI / 2; water.scale.set(HW[km] + 16, len / 2 + 22, 1); water.position.y = 0.2; pool.add(water);
-    const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.05, 48), new THREE.MeshStandardMaterial({ color: '#f2f4f7', roughness: 0.6, side: THREE.DoubleSide }));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.05, 48), new THREE.MeshStandardMaterial({ color: natural ? '#9a8f80' : '#f2f4f7', roughness: 0.8, side: THREE.DoubleSide }));
     rim.rotation.x = -Math.PI / 2; rim.scale.copy(water.scale); rim.position.y = 0.25; pool.add(rim);
     const jetMat = new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    if (natural) { const lily = new THREE.MeshStandardMaterial({ color: '#3f9a35', roughness: 0.7 }); for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, rr = 0.3 + Math.random() * 0.6, l = new THREE.Mesh(new THREE.CircleGeometry(1.2, 10, 0.4, TAU - 0.5), lily); l.rotation.x = -Math.PI / 2; l.position.set(Math.cos(a) * rr * (HW[km] + 14), 0.3, Math.sin(a) * rr * (len / 2 + 20)); pool.add(l); } continue; }
     const jets = [];
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, j = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.9, 1, 8, 1, true).translate(0, 0.5, 0), jetMat); j.position.set(Math.cos(a) * (HW[km] + 10), 0.2, Math.sin(a) * (len / 2 + 15)); j.phase = i; pool.add(j); jets.push(j); }
     anim.push(t => jets.forEach(j => { j.scale.y = 3 + Math.max(0, Math.sin(t * 1.8 + j.phase * 0.7)) * 9; }));
   }
 
-  return { screen, cheer: () => cheerT };
 }
