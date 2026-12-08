@@ -106,7 +106,8 @@ export async function runMinigame(env, game, players, mode) {
     held(i, name) { const p = P[i]; return p.human ? !!env.inp[p.phone].btn[name] : false; },
     dir(i) { const p = P[i]; if (!p.human) return { x: 0, z: 0 }; const I = env.inp[p.phone]; let x = (I.btn.RIGHT ? 1 : 0) - (I.btn.LEFT ? 1 : 0), z = (I.btn.DOWN ? 1 : 0) - (I.btn.UP ? 1 : 0); const l = Math.hypot(x, z); return l ? { x: x / l, z: z / l } : { x: 0, z: 0 }; },
     tilt(i) { const p = P[i]; if (!p.human) return { x: 0, z: 0 }; const I = env.inp[p.phone]; if (performance.now() - I.tT < 500) return { x: clamp(I.tx * 1.3, -1, 1), z: clamp(I.ty * 1.3, -1, 1) }; return ctx.dir(i); },
-    shake(i) { const p = P[i]; if (!p.human) return 0; const I = env.inp[p.phone]; let e = I.shakeE || 0; I.shakeE = 0; if (ctx.take(i, 'A')) e += 22; return e; },
+    // Schütteln: Sensorwert je Meldung (20 pro Sekunde) begrenzt, Rauschen unter 4 zählt nicht; A-Tipp zählt wie ein kräftiger Schüttler
+    shake(i) { const p = P[i]; if (!p.human) return 0; const I = env.inp[p.phone]; const raw = I.shakeE || 0; I.shakeE = 0; let e = clamp(raw - 4, 0, 20); for (let k = 0; k < 2 && ctx.take(i, 'A'); k++) e += 18; return e; },
     pad(i, cfg) { const p = P[i]; if (p.human) setPad(p.phone, Object.assign({ title: game.name }, cfg)); },
     sfx: n => Sound.play(n), text, scoreBar,
   };
@@ -213,7 +214,7 @@ export const GAMES = [
           T -= dt; if (T <= 0) ctx.done = true;
           P.forEach((p, i) => {
             if (p.fin) return;
-            if (p.human) { const e = ctx.shake(i); p.h += e * 0.0016; } else p.h += rate[i] * dt * (0.6 + Math.random() * 0.8);
+            if (p.human) { const e = ctx.shake(i); p.h += e * 0.0006; } else p.h += rate[i] * dt * (0.6 + Math.random() * 0.8);
             p.h = Math.min(1, p.h); p.anim = 'walk';
             if (p.h >= 1) { p.fin = ++order; p.anim = 'happy'; Sound.play('win'); }
             p.cre.root.position.set(p.x, p.h * H0, 0.35);
@@ -273,7 +274,7 @@ export const GAMES = [
             if (p.out) { p.vy -= 25 * dt; p.y += p.vy * dt; p.z += 9 * dt; p.cre.root.position.set(p.x, p.y, p.z); p.cre.root.rotation.x += dt * 8; return; }
             const ground = p.y <= 0.001;
             let jump = false;
-            if (p.human) jump = ctx.take(i, 'A');
+            if (p.human) { if (ctx.take(i, 'A')) p.jbuf = 0.22; p.jbuf = Math.max(0, (p.jbuf || 0) - dt); jump = p.jbuf > 0; if (jump && ground) p.jbuf = 0; }
             else { const dist = (p.x - lx) * dir, tt = dist / speed; const lo2 = p.willJump === false ? 0.75 : 0.18 + react[i] * 0.5, hi2 = p.willJump === false ? 0.95 : 0.33 + react[i]; if (dist > 0 && tt < hi2 && tt > lo2) jump = true; }
             if (jump && ground) { p.vy = 10.5; Sound.play('pop'); }
             p.vy -= 28 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) p.vy = 0;
@@ -471,8 +472,8 @@ export const GAMES = [
         update(dt) {
           T -= dt;
           let f = [0, 0];
-          P.forEach((p, i) => { const e = p.human ? ctx.shake(i) : (Math.random() < 0.5 ? rnd(10, 26) * rate[i] : 0); f[p.team] += e; p.anim = e > 8 ? 'walk' : 'idle'; });
-          pos += (f[1] - f[0]) * 0.0018; place();
+          P.forEach((p, i) => { const e = p.human ? ctx.shake(i) : rnd(10, 26) * rate[i] * dt * 11; f[p.team] += e; p.anim = (p.human ? e > 4 : Math.random() < 0.5) ? 'walk' : 'idle'; });
+          pos += (f[1] - f[0]) * 0.004; place();
           if (Math.abs(pos) > 6) { ctx.done = true; Sound.play('splash'); }
           if (T <= 0) ctx.done = true;
         },
@@ -672,10 +673,10 @@ export const GAMES = [
         const knot = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 12), m.material); knot.rotation.x = Math.PI; scene.add(knot);
         tm.forEach((i, k) => { P[i].x = (t ? 6 : -6) + (k ? 2 : -2); P[i].cre.root.position.set(P[i].x, 0, 2); });
         return { m, knot, v: 0, t }; });
-      let winner = -1, popT = 0; const rate = [10, 14, 18][ctx.cpu];
+      let winner = -1, popT = 0; const rate = [25, 32, 40][ctx.cpu];
       return {
         update(dt) {
-          if (winner < 0) P.forEach((p, i) => { const e = p.human ? ctx.shake(i) : (Math.random() < dt * 6 ? rate : 0); if (e > 0) { B[p.team].v += e * 0.0012; p.anim = 'walk'; ctx.sfx('pop'); } else if (Math.random() < dt * 3) p.anim = 'idle'; });
+          if (winner < 0) P.forEach((p, i) => { const e = p.human ? ctx.shake(i) : (Math.random() < dt * 6 ? rate : 0); if (e > 0) { B[p.team].v += e * 0.00035; p.anim = 'walk'; ctx.sfx('pop'); } else if (Math.random() < dt * 3) p.anim = 'idle'; });
           B.forEach(b => { const s = 1 + b.v * 3.2 + (winner === b.t ? 0 : Math.sin(ctx.time * 20) * b.v * 0.03); b.m.scale.setScalar(winner === b.t ? Math.max(0.001, b.m.scale.x - dt * 30) : s); b.m.position.y = 1.5 + s; b.knot.position.set(b.m.position.x, b.m.position.y - s - 0.2, b.m.position.z); if (b.v >= 1 && winner < 0) { winner = b.t; ctx.sfx('boom'); popT = 1; } });
           if (winner >= 0) { popT -= dt; if (popT <= 0) ctx.done = true; }
         },
