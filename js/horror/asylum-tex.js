@@ -257,3 +257,43 @@ export function beamCeil() {
   for (let i = 0; i < S; i += 64) { x.fillStyle = `rgb(${R(50, 70) | 0},${R(34, 44) | 0},${R(22, 28) | 0})`; x.fillRect(i + 2, 0, 60, S); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(i, 0, 3, S); }
   noiseLayer(c, 0.12, 1, 0.4); return pack(c, null, null);
 }
+
+// ---------- Mehr Blut ----------
+// Schleifspur: ein Körper wurde über den Boden gezogen (lang, mit Fingerstreifen am Rand)
+export function bloodTrail() {
+  const W = 1024, H = 256, c = cv(W, H), x = c.getContext('2d');
+  for (let k = 0; k < 7; k++) { const y0 = H / 2 + R(-40, 40); x.strokeStyle = `rgba(${R(50, 80) | 0},4,3,${R(0.25, 0.6)})`; x.lineCap = 'round'; x.lineWidth = R(18, 60); x.beginPath(); x.moveTo(R(0, 80), y0); let px = 0, py = y0; for (let i = 0; i < 16; i++) { px += R(55, 75); py += R(-10, 10); x.lineTo(px, py); } x.stroke(); }
+  for (let i = 0; i < 26; i++) { const sx = R(0, W), sy = H / 2 + R(-70, 70); x.strokeStyle = `rgba(60,4,3,${R(0.3, 0.7)})`; x.lineWidth = R(2, 6); x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + R(40, 140), sy + R(-6, 6)); x.stroke(); }
+  for (let i = 0; i < 8; i++) stain(x, R(0, W * 0.3), H / 2 + R(-30, 30), R(30, 70), 'rgba(55,3,2,A)', R(0.6, 0.9));
+  const t = toTex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+// Spritzer: Tropfen strahlenförmig um einen Einschlag
+export function bloodSplat() {
+  const S = 512, c = cv(S, S), x = c.getContext('2d');
+  stain(x, S / 2, S / 2, R(40, 70), 'rgba(60,4,3,A)', 0.95);
+  for (let i = 0; i < 60; i++) { const a = R(0, TAU), d = R(40, 240), r = R(2, 12) * (1 - d / 300); x.fillStyle = `rgba(${R(50, 80) | 0},4,3,.9)`; x.beginPath(); x.ellipse(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, r * 2.2, r, a, 0, TAU); x.fill(); if (rnd2() < 0.3) { x.strokeStyle = 'rgba(60,4,3,.7)'; x.lineWidth = r * 0.6; x.beginPath(); x.moveTo(S / 2 + Math.cos(a) * 40, S / 2 + Math.sin(a) * 40); x.lineTo(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d); x.stroke(); } }
+  const t = toTex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+const rnd2 = () => rand();
+// Handabdrücke, verschmiert nach unten
+export function bloodHands() {
+  const W = 512, H = 512, c = cv(W, H), x = c.getContext('2d');
+  for (let k = 0; k < 5; k++) {
+    const hx = R(80, 430), hy = R(60, 300), a = R(-0.5, 0.5); x.save(); x.translate(hx, hy); x.rotate(a); x.fillStyle = `rgba(${R(55, 85) | 0},5,4,${R(0.6, 0.9)})`;
+    x.beginPath(); x.ellipse(0, 0, 26, 32, 0, 0, TAU); x.fill();
+    for (let f = 0; f < 4; f++) { x.beginPath(); x.ellipse(-20 + f * 13, -46, 6, 18, (f - 1.5) * 0.12, 0, TAU); x.fill(); }
+    x.beginPath(); x.ellipse(30, -6, 7, 16, -0.9, 0, TAU); x.fill();
+    const g = x.createLinearGradient(0, 20, 0, R(120, 260)); g.addColorStop(0, 'rgba(60,4,3,.7)'); g.addColorStop(1, 'rgba(60,4,3,0)'); x.fillStyle = g; for (let f = 0; f < 4; f++) x.fillRect(-22 + f * 13, 10, R(5, 9), R(80, 220));
+    x.restore();
+  }
+  const t = toTex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+// Bettlaken mit großen Blutflecken
+export function bloodSheet() {
+  const S = 256, c = cv(S, S), x = c.getContext('2d'); x.fillStyle = '#bab4a2'; x.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 2) { x.fillStyle = `rgba(0,0,0,${R(0, 0.05)})`; x.fillRect(0, y, S, 1); }
+  noiseLayer(c, 0.1, 0.8, 0.4);
+  for (let i = 0; i < 6; i++) stain(x, R(0, S), R(0, S), R(20, 60), 'rgba(90,70,40,A)', R(0.2, 0.4));
+  for (let i = 0; i < 4; i++) stain(x, R(40, 216), R(40, 216), R(25, 70), 'rgba(80,6,4,A)', R(0.7, 0.95));
+  return toTex(c);
+}

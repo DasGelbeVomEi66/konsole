@@ -22,13 +22,24 @@ function mats() {
   return MATS;
 }
 const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
+const BLOODY = new Map();
+// Kopie der Hauttextur mit Blut an Händen, Mund und Unterarmen
+function bloodied(mat) {
+  if (BLOODY.has(mat)) return BLOODY.get(mat);
+  const src = mat.map.image, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  for (let i = 0; i < 14; i++) { const px = Math.random() * c.width, py = Math.random() * c.height, r = 8 + Math.random() * 40, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(70,4,3,.85)'); g.addColorStop(1, 'rgba(70,4,3,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  for (let i = 0; i < 10; i++) { x.fillStyle = 'rgba(60,3,2,.7)'; x.fillRect(Math.random() * c.width, Math.random() * c.height * 0.6, 2 + Math.random() * 4, 20 + Math.random() * 60); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = mat.clone(); m.map = t; m.roughness = 0.45; BLOODY.set(mat, m); return m;
+}
 
 export function makeInmate(type = 'insasse', seed = 1) {
   const M = mats();
   const rnd = (() => { let s = seed * 9301 + 49297; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
   const S = type === 'lang' ? 1.24 : type === 'waerter' ? 1.04 : type === 'blind' ? 0.96 : 1.0;
   const thin = type === 'lang' ? 0.78 : type === 'waerter' ? 1.15 : 0.95;
-  const skin = type === 'blind' ? M.skinP : type === 'waerter' ? M.skin : rnd() < 0.5 ? M.skin : M.skinD;
+  const skin0 = type === 'blind' ? M.skinP : type === 'waerter' ? M.skin : rnd() < 0.5 ? M.skin : M.skinD;
+  const skin = type === 'waerter' ? skin0 : bloodied(skin0);
   const top = type === 'waerter' ? M.uniform : type === 'lang' ? M.gownD : M.gown;
   const legM = type === 'waerter' ? M.pants : skin;
   const root = new THREE.Group();
@@ -42,7 +53,11 @@ export function makeInmate(type = 'insasse', seed = 1) {
   const chest = joint(spine, 0, 0.3 * S, 0);
   mesh(CAP(0.17 * thin, 0.16 * S), top, chest, 0, 0.06 * S, 0, 1.15, 1, 0.72);
   // Kittel oder Uniformrock: Kegel von der Brust bis unter die Knie
-  if (type !== 'waerter') { const skirt = mesh(new THREE.CylinderGeometry(0.2 * thin, 0.27 * thin, 0.75 * S, 14, 1, true), top, hips, 0, -0.2 * S, 0, 1, 1, 0.8); skirt.rotation.x = 0.03; }
+  if (type !== 'waerter') {
+    const sg = new THREE.CylinderGeometry(0.2 * thin, 0.29 * thin, 0.75 * S, 22, 3, true), pa = sg.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < -0.3 * S) { pa.setY(i, y + rnd() * 0.16 * S); pa.setX(i, pa.getX(i) * (1 + (rnd() - 0.5) * 0.25)); pa.setZ(i, pa.getZ(i) * (1 + (rnd() - 0.5) * 0.25)); } else if (y < 0.2) { pa.setX(i, pa.getX(i) * (1 + (rnd() - 0.5) * 0.08)); } }
+    sg.computeVertexNormals(); const skirt = mesh(sg, top, hips, 0, -0.2 * S, 0, 1, 1, 0.8); skirt.rotation.x = 0.03;
+  }
   else { mesh(new THREE.CylinderGeometry(0.17 * thin, 0.18 * thin, 0.08, 14), M.shoe, hips, 0, 0.05, 0, 1, 1, 0.75); mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), M.brass, hips, 0, 0.05, 0.13); }
   const neck = joint(chest, 0, 0.22 * S, 0);
   mesh(CAP(0.05 * thin, 0.06 * S), skin, neck, 0, 0.04 * S, 0);
@@ -52,7 +67,7 @@ export function makeInmate(type = 'insasse', seed = 1) {
   if (type === 'lang') { mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 14), M.rope, head, 0, -0.03, 0, 1, 1, 1).rotation.x = Math.PI / 2; for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(0.012, 8, 6), eyeM, head, s * 0.035, 0.09, 0.098); eyes.push(e); } }
   else {
     mesh(new THREE.SphereGeometry(0.06, 12, 8), skin, head, 0, -0.005, 0.045, 1, 0.8, 1); // Kiefer
-    const jaw = joint(head, 0, 0.0, 0.03); mesh(new THREE.BoxGeometry(0.06, 0.02, 0.02), M.mouth, jaw, 0, 0, 0.065); mesh(new THREE.BoxGeometry(0.05, 0.008, 0.01), M.teeth, jaw, 0, 0.012, 0.07);
+    const jaw = joint(head, 0, 0.0, 0.03); mesh(new THREE.BoxGeometry(0.055, 0.035, 0.02), M.mouth, jaw, 0, -0.005, 0.066); mesh(new THREE.BoxGeometry(0.05, 0.008, 0.01), M.teeth, jaw, 0, 0.012, 0.07);
     mesh(new THREE.SphereGeometry(0.018, 8, 6), skin, head, 0, 0.055, 0.105, 0.8, 1, 1.3); // Nase
     for (const s of [-1, 1]) {
       mesh(new THREE.SphereGeometry(0.024, 10, 8), M.mouth, head, s * 0.036, 0.085, 0.088, 1, 0.8, 0.6);
@@ -61,6 +76,7 @@ export function makeInmate(type = 'insasse', seed = 1) {
     }
     if (type === 'blind') mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.05, 18, 1, true), M.bandage, head, 0, 0.088, 0.008, 1, 1, 0.98);
     if (type === 'waerter') { mesh(new THREE.CylinderGeometry(0.11, 0.105, 0.07, 16), M.cap, head, 0, 0.16, 0); mesh(new THREE.BoxGeometry(0.17, 0.012, 0.09), M.cap, head, 0, 0.13, 0.09); }
+    if (type === 'insasse' && rnd() < 0.6) for (let i = 0; i < 14; i++) { const a2 = rnd() * Math.PI * 1.6 - Math.PI * 0.3 + Math.PI, hs = mesh(CAP(0.006, 0.12 + rnd() * 0.14), M.mouth, head, Math.sin(a2) * 0.085, 0.12, Math.cos(a2) * 0.085); hs.rotation.set(Math.cos(a2) * 0.5, 0, -Math.sin(a2) * 0.5); }
     if (type === 'insasse') for (let i = 0; i < 3; i++) { const st = mesh(new THREE.BoxGeometry(0.004, 0.004, 0.06), M.mouth, head, -0.03 + i * 0.03, 0.17, 0.02); st.rotation.y = 0.2; }
   }
   // Arme
@@ -143,5 +159,5 @@ export function makeInmate(type = 'insasse', seed = 1) {
     }
     for (const e of eyes) e.material.emissiveIntensity = st.glow;
   }
-  return { root, head, hips, st, update, type, lampPivot, height: 1.75 * S, eyes };
+  return { root, head, hips, st, update, type, lampPivot, height: 1.75 * S, eyes, spine, chest, neck, arms, legs };
 }

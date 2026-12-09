@@ -65,13 +65,13 @@ Tastatur am Laptop: Esc = HOME, Leertaste = A, Rücktaste = B, Pfeile bewegen de
 ## Horror-Kanal (St. Aurel)
 
 - Ego-Perspektive, keine Waffen. Oktober 1987: Der Reporter Paul Brandt schleicht sich in die Heilanstalt St. Aurel, weil ihm eine Pflegerin von verschwundenen Patienten geschrieben hat. Dann sind die Patienten frei.
-- Sechs Ebenen: Verwaltung mit Holzvertäfelung und Glasbüros, Station B mit Krankenzimmern und Schlafsaal, die alten Kanäle unter dem Haus, der Zellentrakt von Haus C, Bäder und Krankenstation mit Fliesen und Liegen, zuletzt Kapelle, Innenhof im Regen und das Tor.
+- Neun Ebenen: Verwaltung mit Holzvertäfelung und Glasbüros, Station B mit Krankenzimmern und Schlafsaal, Dachboden und Archiv, die alten Kanäle unter dem Haus, der Zellentrakt von Haus C, Heizungskeller mit Krematorium, Bäder und Krankenstation, Wendts Labor in Haus D mit Tanks, zuletzt Kapelle, Innenhof im Regen und das Tor.
 - Vier Gegnerarten: Insassen im Kittel, Blinde in den Kanälen, die nur hören, Wärter mit eigener Taschenlampe und Anton Keil, über zwei Meter groß. Im Zellentrakt schlafen weitere Insassen auf den Pritschen und wachen bei Lärm auf.
 - Verstecken in Schränken, Spinden, unter Betten und unter Kirchenbänken. Steht jemand davor, Benutzen gedrückt halten und die Luft anhalten. Rennen, Wasser, Gittertüren und Türen machen Lärm.
-- Die Taschenlampe braucht Batterien. 27 Akten erzählen die Geschichte von Dr. Wendt, seinem Stille-Protokoll und der Pflegerin Ilse Marten. Schlüssel, Ventile und Hebel öffnen den Weg.
+- Die Taschenlampe braucht Batterien. 38 Akten erzählen die Geschichte von Dr. Wendt, seinem Stille-Protokoll und der Pflegerin Ilse Marten. Schlüssel, Sicherungen, Ventile, Hebel und ein Zahlenschloss öffnen den Weg.
 - Gespeichert wird bei jedem Fund und bei jeder neuen Ebene. Nach dem Tod geht es dort weiter.
 - Handy quer halten wie einen Controller: linker Stick laufen (ganz vorn rennen), rechter Stick umsehen, dazwischen Benutzen, Lampe, Ducken. Laptop: W A S D, Maus, E Benutzen (halten im Versteck), F Lampe, Umschalt Rennen, C Ducken, Q Versteck verlassen.
-- Räume, Möbel, Texturen, Figuren und Klänge entstehen beim Laden aus den Rasterkarten in `js/horror/asylum-maps.js`. Neonröhren flackern und werfen sichtbare Lichtkegel, in der Kapelle fällt Mondlicht durch die Fenster.
+- Räume, Möbel, Texturen, Figuren und Klänge entstehen beim Laden aus den Rasterkarten in `js/horror/asylum-maps.js`. Neonröhren flackern oder sind kaputt, der Strom fällt immer wieder kurz aus, die Taschenlampe wirft einen sichtbaren Kegel in den Staub. Blutspuren, Schleifspuren und Leichen liegen in jeder Ebene, in der Kapelle fällt Mondlicht durch die Fenster.
 - `check.html` prüft, ob ein Browser WebRTC und WebGL 2 kann.
 
 ## Härtetest

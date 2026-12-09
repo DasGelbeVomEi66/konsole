@@ -3,6 +3,7 @@
 import * as THREE from '../../lib/three.module.min.js';
 import * as AT from './asylum-tex.js';
 import { cookieTexture } from './tex.js';
+import { makeInmate } from './inmate.js';
 
 export const CELL = 2;
 const TAU = Math.PI * 2;
@@ -17,6 +18,7 @@ const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147
 const R = (a, b) => a + rnd() * (b - a);
 const pick = a => a[Math.floor(rnd() * a.length)];
 const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 14), CYL6 = new THREE.CylinderGeometry(1, 1, 1, 8);
+const CAP_BAG = new THREE.CapsuleGeometry(1, 1, 4, 10);
 const SPH = new THREE.SphereGeometry(1, 14, 10), TOR = new THREE.TorusGeometry(1, 0.08, 6, 20);
 const mtx = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
 
@@ -57,6 +59,9 @@ function texMat(key, make, o = {}) {
   m.shadowSide = THREE.DoubleSide; return (MC[key] = m);
 }
 function wallMat(kind, h) {
+  const m = wallMat0(kind, h); if (!m.userData.dim) { m.userData.dim = 1; m.color.set(kind === 'stone' ? '#9a948a' : '#a29a8a'); } return m;
+}
+function wallMat0(kind, h) {
   const hh = Math.min(h, 4.4);
   switch (kind) {
     case 'wain': return texMat('wain' + hh, () => AT.wainscotWall([196, 188, 166], [88, 60, 38], hh));
@@ -109,6 +114,13 @@ export function propMats() {
     papers: decal(AT.paperScatter(), { transparent: false, depthWrite: true, roughness: 0.95 }),
     water: new THREE.MeshStandardMaterial({ color: '#1c2a20', roughness: 0.1, metalness: 0.35, transparent: true, opacity: 0.72, normalMap: waterNormal(), normalScale: new THREE.Vector2(0.4, 0.4) }),
     cookie: cookieTexture(),
+    trail: decal(AT.bloodTrail(), { roughness: 0.2 }), splat: decal(AT.bloodSplat(), { roughness: 0.2 }), hands: decal(AT.bloodHands(), { roughness: 0.3 }),
+    sheetB: std({ map: AT.bloodSheet(), roughness: 0.9, side: THREE.DoubleSide }), sheetD: std({ color: '#a8a290', roughness: 0.95, side: THREE.DoubleSide }),
+    bloodLiq: new THREE.MeshStandardMaterial({ color: '#2a0302', roughness: 0.05, metalness: 0.3 }),
+    liquid: new THREE.MeshStandardMaterial({ color: '#3a6a40', emissive: new THREE.Color('#2a8a48'), emissiveIntensity: 0.55, transparent: true, opacity: 0.6, roughness: 0.1, depthWrite: false }),
+    ember: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.7, 0.15) }), coal: std({ color: '#0c0b0a', roughness: 0.6, metalness: 0.2 }), bag: std({ color: '#0e0e10', roughness: 0.25, metalness: 0.1 }),
+    skinOrg: std({ color: '#8a6a58', roughness: 0.4 }),
+    jar: new THREE.MeshStandardMaterial({ color: '#8a8a50', transparent: true, opacity: 0.5, roughness: 0.1, depthWrite: false }),
   };
   return PM;
 }
@@ -156,7 +168,7 @@ export function buildLevel(lv, idx) {
   const G = makeGrid(lv), { W, H, at } = G, M = propMats();
   const group = new THREE.Group(), mg = new Merger(), mgNS = new Merger();
   const solids = [], fixtures = [], doors = [], hides = [], drips = [], props = [], glints = [], decals = [], navBlock = new Set(), signs = [];
-  let water = null;
+  let water = null, corpseN = 0; const bodiesAt = [];
   const scrawlMats = (lv.scrawl || []).map(t => new THREE.MeshStandardMaterial({ map: AT.scrawl(t), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.5 }));
   let scrawlN = 0;
   const addSolid = (x, z, w, d, extra) => { const s = Object.assign({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }, extra || {}); solids.push(s); return s; };
@@ -326,7 +338,7 @@ export function buildLevel(lv, idx) {
     for (const [lx, lz] of [[-0.46, -0.9], [0.46, -0.9], [-0.46, 0.9], [0.46, 0.9]]) { const [px, pz] = BL(lx, lz); cyl(M.iron, px, fy / 2, pz, 0.02, fy); }
     for (const s of [-1, 1]) { const [px, pz] = BL(0, s * 0.92); box(M.iron, px, fy + (s < 0 ? 0.4 : 0.2), pz, 0.96, 0.04, 0.04, ry); const [qx, qz] = BL(s * 0.47, 0); box(M.iron, qx, fy, qz, 0.03, 0.03, 1.86, ry); }
     { const [px, pz] = BL(0, -0.95); box(M.iron, px, fy + 0.25, pz, 0.98, 0.5, 0.03, ry); }
-    { const [px, pz] = BL(0, 0); box(M.mattress, px, fy + 0.08, pz, 0.9, 0.12, 1.84, ry); box(M.sheet, px + Math.cos(ry) * 0.02, fy + 0.15, pz, 0.94, 0.03, 1.2, ry + R(-0.08, 0.08)); }
+    { const [px, pz] = BL(0, 0); box(M.mattress, px, fy + 0.08, pz, 0.9, 0.12, 1.84, ry); box(rnd() < 0.4 ? M.sheetB : M.sheet, px + Math.cos(ry) * 0.02, fy + 0.15, pz, 0.94, 0.03, 1.2, ry + R(-0.08, 0.08)); }
     { const [px, pz] = BL(0, -0.7); box(M.sheet, px, fy + 0.2, pz, 0.6, 0.08, 0.35, ry); }
     let sideK = 1; { const [tx, tz] = BL(1.0, 0); const [tc, tr] = G.cellOf(tx, tz); if (!isRoom(at(tc, tr))) sideK = -1; }
     const [ox, oz] = BL(0.95 * sideK, 0.1);
@@ -373,18 +385,41 @@ export function buildLevel(lv, idx) {
     // Bodendekor: Papier, Blut
     for (const [c, r] of room.cells) {
       if (rnd() < (kind === 'office' || kind === 'hall' ? 0.25 : 0.08)) decalFloor(M.papers, G.cx(c) + R(-0.6, 0.6), G.cz(r) + R(-0.6, 0.6), R(0.4, 0.9), floorY(c, r));
-      if (rnd() < 0.05 && kind !== 'yard') decalFloor(M.blood, G.cx(c) + R(-0.5, 0.5), G.cz(r) + R(-0.5, 0.5), R(0.8, 1.8), floorY(c, r));
+      if (kind === 'yard') continue;
+      const fy0 = floorY(c, r), bk = lv.blood || 1;
+      if (rnd() < 0.09 * bk) decalFloor(M.blood, G.cx(c) + R(-0.5, 0.5), G.cz(r) + R(-0.5, 0.5), R(0.8, 1.9), fy0);
+      if (rnd() < 0.05 * bk) decalFloor(M.splat, G.cx(c) + R(-0.6, 0.6), G.cz(r) + R(-0.6, 0.6), R(0.9, 1.8), fy0);
+      if (rnd() < 0.04 * bk && fy0 === 0) { // Schleifspur entlang des Raums
+        const horiz = isRoom(at(c - 1, r)) && isRoom(at(c + 1, r)), m = new THREE.Mesh(new THREE.PlaneGeometry(R(3, 5), R(0.6, 0.9)), M.trail);
+        m.rotation.x = -Math.PI / 2; m.rotation.z = (horiz ? 0 : Math.PI / 2) + R(-0.15, 0.15) + (rnd() < 0.5 ? Math.PI : 0); m.position.set(G.cx(c), 0.007 + decals.length * 0.0001, G.cz(r)); group.add(m); decals.push(m);
+      }
     }
   }
 
+  // Leiche: eine Figur in fester Haltung, in die Levelgeometrie eingebacken
+  function corpse(x, z, ry, pose, y0 = 0) {
+    const f = makeInmate(pick(['insasse', 'insasse', 'blind', 'waerter']), 500 + corpseN++ + idx * 50), j = f;
+    f.root.position.set(x, y0, z); f.root.rotation.y = ry; bodiesAt.push([x, z, pose]);
+    const A2 = j.arms, Lg = j.legs;
+    if (pose === 'sit') { j.hips.position.y = 0.16; j.spine.rotation.x = -0.25; j.chest.rotation.x = -0.1; j.neck.rotation.set(0.75, 0, R(-0.5, 0.5)); for (const l of Lg) { l.th.rotation.set(-1.45, 0, l.s * R(0.1, 0.35)); l.kn.rotation.x = R(0.1, 0.9); l.ft.rotation.x = -0.3; } for (const a of A2) { a.sh.rotation.set(R(-0.4, 0.1), 0, a.s * R(0.1, 0.4)); a.el.rotation.x = R(-0.6, -0.1); } }
+    else if (pose === 'face') { j.hips.position.y = 0.15; j.hips.rotation.x = Math.PI / 2; j.neck.rotation.set(0, R(-1, 1), 0); for (const a of A2) { a.sh.rotation.set(-2.7 + R(-0.3, 0.3), 0, a.s * R(0.1, 0.6)); a.el.rotation.x = R(-0.8, 0); } for (const l of Lg) { l.th.rotation.set(0, 0, l.s * R(0.05, 0.3)); l.kn.rotation.x = R(0, 0.6); } }
+    else if (pose === 'float') { j.hips.position.y = y0 ? 1.1 : 1.1; j.neck.rotation.set(-0.3, 0, 0.3); for (const a of A2) { a.sh.rotation.set(-0.3, 0, a.s * 0.9); a.el.rotation.x = -0.4; } for (const l of Lg) { l.th.rotation.set(-0.1, 0, l.s * 0.15); l.kn.rotation.x = 0.3; } }
+    else { j.hips.position.y = 0.13; j.hips.rotation.x = -Math.PI / 2; j.neck.rotation.set(-0.2, 0, R(-0.9, 0.9)); for (const a of A2) { a.sh.rotation.set(R(-0.3, 0.3), 0, a.s * R(0.4, 1.5)); a.el.rotation.x = R(-1, 0); } for (const l of Lg) { l.th.rotation.set(0, 0, l.s * R(0.05, 0.35)); l.kn.rotation.x = R(0, 0.5); } }
+    f.root.updateMatrixWorld(true);
+    f.root.traverse(o => { if (o.isMesh) (o.material.transparent ? mgNS : mg).add(o.material, o.geometry, o.matrixWorld); });
+    if (pose !== 'float') { decalFloor(M.blood, x + R(-0.3, 0.3), z + R(-0.3, 0.3), R(2.0, 3.0), y0); decalFloor(M.blood, x + R(-0.5, 0.5), z + R(-0.5, 0.5), R(1.2, 1.8), y0); if (rnd() < 0.7) decalFloor(M.splat, x + R(-0.9, 0.9), z + R(-0.9, 0.9), R(1.4, 2.2)); }
+  }
   function decalFloor(mat, x, z, s, fy = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * R(0.7, 1)), mat); m.rotation.x = -Math.PI / 2; m.rotation.z = R(0, TAU); m.position.set(x, fy + 0.006 + decals.length * 0.0001, z); m.receiveShadow = true; group.add(m); decals.push(m); }
   function decalWall(mat, c, r, dc, dr, y, w, h) { const x = G.cx(c) + dc * 0.985, z = G.cz(r) + dr * 0.985, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = Math.atan2(-dc, -dr); group.add(m); decals.push(m); }
   function wallDecor(c, r, dc, dr, st, nearD) {
     const p = rnd();
-    if (p < 0.09) decalWall(M.drip, c, r, dc, dr, R(1.3, 2.0), R(0.8, 1.2), R(1.4, 2.0));
-    else if (p < 0.15) decalWall(M.smear, c, r, dc, dr, R(0.8, 1.4), 1.6, 0.8);
-    else if (p < 0.22 && scrawlMats.length && st.props !== 'yard') decalWall(scrawlMats[scrawlN++ % scrawlMats.length], c, r, dc, dr, R(1.5, 2.1), 1.9, 0.48);
-    else if (!nearD && p < 0.3 && st.wall !== 'brick' && st.wall !== 'stone') { // Heizkörper
+    if (st.props === 'yard') return;
+    if (p < 0.12) decalWall(M.drip, c, r, dc, dr, R(1.3, 2.0), R(0.8, 1.2), R(1.4, 2.0));
+    else if (p < 0.19) decalWall(M.smear, c, r, dc, dr, R(0.8, 1.4), 1.6, 0.8);
+    else if (p < 0.26) decalWall(M.hands, c, r, dc, dr, R(1.0, 1.5), 1.2, 1.2);
+    else if (p < 0.3) decalWall(M.splat, c, r, dc, dr, R(0.8, 1.8), 1.5, 1.5);
+    else if (p < 0.36 && scrawlMats.length && st.props !== 'yard') decalWall(scrawlMats[scrawlN++ % scrawlMats.length], c, r, dc, dr, R(1.5, 2.1), 1.9, 0.48);
+    else if (!nearD && p < 0.44 && st.wall !== 'brick' && st.wall !== 'stone') { // Heizkörper
       const x = G.cx(c) + dc * 0.9, z = G.cz(r) + dr * 0.9, ry = Math.atan2(-dc, -dr), L = local(x, z, ry);
       for (let i = 0; i < 10; i++) { const [px, pz] = L(-0.45 + i * 0.1, 0); box(M.paint, px, 0.5, pz, 0.06, 0.6, 0.12, ry); }
       const [px, pz] = L(0, 0); box(M.paint, px, 0.82, pz, 1.0, 0.04, 0.06, ry); box(M.paint, px, 0.18, pz, 1.0, 0.04, 0.06, ry);
@@ -392,6 +427,8 @@ export function buildLevel(lv, idx) {
   }
 
   // ---------- Möbel ----------
+  function covered2(x, z) { const w = R(0.7, 1.2), h = R(0.6, 1.2); box(M.sheetD, x, h / 2, z, w, h, 0.7, R(0, 3)); }
+  function hangSheet(x, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(R(1.0, 1.4), R(1.5, 2.0), 4, 6), rnd() < 0.3 ? M.sheetB : M.sheetD); const pa = m.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, Math.sin(pa.getX(i) * 5 + pa.getY(i) * 2) * 0.06); m.geometry.computeVertexNormals(); m.position.set(x, 1.55, z); m.rotation.y = R(0, TAU); m.castShadow = true; group.add(m); cyl(M.black, x, 2.5, z, 0.004, 1.0); }
   function solidLocal(x, z, ry, w, d) { const s = Math.abs(Math.sin(ry)) > 0.5; addSolid(x, z, s ? d : w, s ? w : d); }
   function chair(x, z, ry, toppled) {
     const L = local(x, z, ry), g = new Merger();
@@ -410,16 +447,25 @@ export function buildLevel(lv, idx) {
     const wheelchair = () => { const [px, pz] = at2(R(-0.4, 0.4), 0.5); const ry2 = ry + R(-0.6, 0.6), Lw = local(px, pz, ry2); for (const s of [-1, 1]) { const [wx, wz] = Lw(s * 0.3, 0); mg.add(M.steel, TOR, mtx(wx, 0.3, wz, ry2 + Math.PI / 2, 0.3, 0.3, 0.6)); } const [sx, sz] = Lw(0, 0); box(M.leather, sx, 0.5, sz, 0.48, 0.05, 0.44, ry2); const [bx, bz] = Lw(0, -0.22); box(M.leather, bx, 0.78, bz, 0.46, 0.5, 0.04, ry2); for (const s of [-1, 1]) { const [hx, hz] = Lw(s * 0.24, -0.26); box(M.steel, hx, 0.7, hz, 0.025, 0.7, 0.025, ry2); } solidLocal(px, pz, ry2, 0.6, 0.6); return true; };
     const desk = () => { const [px, pz] = at2(0, 0.42); box(M.wood, px, 0.76, pz, 1.5, 0.05, 0.75, ry); for (const s of [-1, 1]) { const [qx, qz] = at2(s * 0.55, 0.42); box(M.woodD, qx, 0.37, qz, 0.38, 0.74, 0.7, ry); } { const [tx, tz] = at2(R(-0.3, 0.1), 0.4); box(M.dark, tx, 0.86, tz, 0.4, 0.14, 0.32, ry + R(-0.2, 0.2)); box(M.black, tx, 0.95, tz, 0.36, 0.04, 0.08, ry); } { const [ax, az] = at2(0.5, 0.3); paperStack(ax, 0.79, az, 6); } { const [lx, lz] = at2(-0.55, 0.25); cyl(M.brass, lx, 0.8, lz, 0.07, 0.03); cyl(M.brass, lx, 0.98, lz, 0.012, 0.36); mg.add(M.green, CYL, mtx(lx, 1.17, lz, 0, 0.12, 0.1, 0.12)); } chair(...at2(R(-0.2, 0.2), 1.05), ry + Math.PI + R(-0.5, 0.5), rnd() < 0.3); solidLocal(px, pz, ry, 1.5, 0.78); return true; };
     const sink = () => { const [px, pz] = at2(0, 0.25); box(M.enamel, px, 0.82, pz, 0.6, 0.18, 0.45, ry); cyl(M.enamel, px, 0.4, pz, 0.07, 0.8); const [mx, mz] = at2(0, 0.02); box(M.mirror, mx, 1.55, mz, 0.5, 0.65, 0.02, ry); const [tx, tz] = at2(0, 0.05); cyl(M.steel, tx, 1.0, tz, 0.015, 0.12); return true; };
-    const tub = () => { const [px, pz] = at2(0, 0.45); const T = local(px, pz, ry + Math.PI / 2); box(M.enamel, px, 0.42, pz, 1.7, 0.56, 0.78, ry + Math.PI / 2); box(M.enamelD, px, 0.68, pz, 1.56, 0.04, 0.64, ry + Math.PI / 2); for (const [lx, lz] of [[-0.75, -0.3], [0.75, -0.3], [-0.75, 0.3], [0.75, 0.3]]) { const [qx, qz] = T(lx, lz); mg.add(M.iron, SPH, mtx(qx, 0.08, qz, 0, 0.07, 0.09, 0.07)); } solidLocal(px, pz, ry, 0.8, 1.72); if (rnd() < 0.3) decalFloor(M.blood, px, pz + 0.6, 0.9); return true; };
+    const tub = () => { const [px, pz] = at2(0, 0.45); const T = local(px, pz, ry + Math.PI / 2); box(M.enamel, px, 0.42, pz, 1.7, 0.56, 0.78, ry + Math.PI / 2); box(rnd() < 0.45 ? M.bloodLiq : M.enamelD, px, 0.66, pz, 1.56, 0.04, 0.64, ry + Math.PI / 2); for (const [lx, lz] of [[-0.75, -0.3], [0.75, -0.3], [-0.75, 0.3], [0.75, 0.3]]) { const [qx, qz] = T(lx, lz); mg.add(M.iron, SPH, mtx(qx, 0.08, qz, 0, 0.07, 0.09, 0.07)); } solidLocal(px, pz, ry, 0.8, 1.72); if (rnd() < 0.3) decalFloor(M.blood, px, pz + 0.6, 0.9); return true; };
     const toilet = () => { const [px, pz] = at2(0, 0.3); cyl(M.enamel, px, 0.2, pz, 0.16, 0.4); box(M.enamel, px, 0.42, pz, 0.38, 0.05, 0.46, ry); const [tx, tz] = at2(0, 0.08); box(M.enamel, tx, 0.9, tz, 0.44, 0.3, 0.16, ry); return true; };
     const nightstand = () => { const [px, pz] = at2(0, 0.25); box(M.paint, px, 0.35, pz, 0.45, 0.7, 0.42, ry); paperStack(px, 0.71, pz, 1); if (rnd() < 0.5) cyl(M.glass, px + 0.1, 0.78, pz, 0.035, 0.12); return true; };
-    const gurney = () => { const [px, pz] = at2(R(-0.2, 0.2), 0.48); const ry2 = ry + Math.PI / 2 + R(-0.12, 0.12), Lg = local(px, pz, ry2); box(M.steel, px, 0.82, pz, 1.9, 0.04, 0.66, ry2); box(M.mattress, px, 0.88, pz, 1.85, 0.08, 0.62, ry2); for (const [lx, lz] of [[-0.85, -0.28], [0.85, -0.28], [-0.85, 0.28], [0.85, 0.28]]) { const [qx, qz] = Lg(lx, lz); box(M.steel, qx, 0.42, qz, 0.03, 0.82, 0.03, ry2); mg.add(M.black, SPH, mtx(qx, 0.05, qz, 0, 0.05, 0.05, 0.05)); } const [sx, sz] = Lg(R(-0.3, 0.3), 0); if (rnd() < 0.6) box(M.sheet, sx, 0.95, sz, R(1.0, 1.7), 0.04, 0.7, ry2 + R(-0.15, 0.15)); if (rnd() < 0.35) decalFloor(M.blood, px, pz, 1.0); solidLocal(px, pz, ry, 0.7, 1.95); return true; };
+    const gurney = () => { const [px, pz] = at2(R(-0.2, 0.2), 0.48); const ry2 = ry + Math.PI / 2 + R(-0.12, 0.12), Lg = local(px, pz, ry2); box(M.steel, px, 0.82, pz, 1.9, 0.04, 0.66, ry2); box(M.mattress, px, 0.88, pz, 1.85, 0.08, 0.62, ry2); for (const [lx, lz] of [[-0.85, -0.28], [0.85, -0.28], [-0.85, 0.28], [0.85, 0.28]]) { const [qx, qz] = Lg(lx, lz); box(M.steel, qx, 0.42, qz, 0.03, 0.82, 0.03, ry2); mg.add(M.black, SPH, mtx(qx, 0.05, qz, 0, 0.05, 0.05, 0.05)); } const [sx, sz] = Lg(R(-0.3, 0.3), 0); if (rnd() < 0.6) box(rnd() < 0.5 ? M.sheetB : M.sheet, sx, 0.95, sz, R(1.0, 1.7), 0.04, 0.7, ry2 + R(-0.15, 0.15)); if (rnd() < 0.35) decalFloor(M.blood, px, pz, 1.0); solidLocal(px, pz, ry, 0.7, 1.95); return true; };
     const body = () => { const r2 = gurney(); const [px, pz] = at2(0, 0.48); box(M.sheet, px, 1.0, pz, 0.5, 0.18, 1.6, ry); mg.add(M.sheet, SPH, mtx(...(() => { const q = local(px, pz, ry)(0, -0.75); return [q[0], 1.04, q[1]]; })(), 0, 0.15, 0.12, 0.15)); return r2; };
     const crates = () => { const [px, pz] = at2(R(-0.3, 0.3), 0.4); const s = R(0.55, 0.7); box(M.box, px, s / 2, pz, s, s, s, ry + R(-0.3, 0.3)); if (rnd() < 0.6) box(M.box, px + R(-0.1, 0.1), s + 0.22, pz, 0.45, 0.44, 0.45, ry + R(-0.5, 0.5)); solidLocal(px, pz, ry, s + 0.1, s + 0.1); return true; };
     const barrel = () => { const [px, pz] = at2(R(-0.4, 0.4), 0.38); cyl(M.rust, px, 0.45, pz, 0.3, 0.9); addSolid(px, pz, 0.62, 0.62); return true; };
     const pipes = () => { const ax = Math.abs(Math.sin(ry)) > 0.5; for (const [lz, rr, y, m] of [[0.12, 0.09, 2.3, M.pipe], [0.12, 0.06, 0.5, M.pipeG], [0.15, 0.12, 2.65, M.rust]]) { const [px, pz] = at2(0, lz); mg.add(m, CYL6, mtx(px, y, pz, ry, rr, 2.0, rr, 0, Math.PI / 2)); } if (rnd() < 0.25) { const [vx, vz] = at2(0, 0.25); mg.add(M.rust, TOR, mtx(vx, 1.3, vz, ry, 0.14, 0.14, 0.14)); } return false; };
     const candle = () => { const [px, pz] = at2(R(-0.5, 0.5), 0.3); cyl(M.brass, px, 0.6, pz, 0.025, 1.2); cyl(M.brass, px, 1.2, pz, 0.08, 0.02); cyl(M.wax, px, 1.32, pz, 0.025, 0.22); fixtures.push({ x: px, y: 1.48, z: pz, kind: 'candle', fate: 9, cur: 0, dip: 0, col: 0xffa040 }); return false; };
     const switchboard = () => { const [px, pz] = at2(0, 0.2); box(M.dark, px, 1.2, pz, 1.4, 1.6, 0.35, ry); for (let i = 0; i < 12; i++) { const [qx, qz] = at2(-0.55 + (i % 6) * 0.22, 0.38); box(M.black, qx, 1.5 - Math.floor(i / 6) * 0.4, qz, 0.1, 0.16, 0.04, ry); } solidLocal(px, pz, ry, 1.4, 0.38); return true; };
+    const covered = () => { const [px, pz] = at2(R(-0.2, 0.2), 0.5); const w = R(0.8, 1.4), h = R(0.7, 1.4); box(M.woodD, px, h / 2 - 0.05, pz, w - 0.1, h - 0.1, 0.6, ry); box(M.sheetD, px, h / 2, pz, w + 0.06, h, 0.7, ry + R(-0.06, 0.06)); box(M.sheetD, px, 0.05, pz, w + 0.25, 0.04, 0.95, ry + R(-0.1, 0.1)); solidLocal(px, pz, ry, w, 0.75); return true; };
+    const trunk = () => { const [px, pz] = at2(R(-0.3, 0.3), 0.3); box(M.woodD, px, 0.25, pz, 0.9, 0.5, 0.5, ry); box(M.brass, px, 0.25, pz, 0.92, 0.04, 0.52, ry); box(M.woodL, px, 0.52, pz, 0.92, 0.06, 0.52, ry); solidLocal(px, pz, ry, 0.95, 0.55); return true; };
+    const bedframe = () => { const [px, pz] = at2(0, 0.12); for (const s2 of [-0.45, 0.45]) { const [qx, qz] = at2(s2, 0.12); box(M.iron, qx, 1.0, qz, 0.04, 2.0, 0.04, ry, mg); } box(M.iron, px, 1.95, pz, 0.94, 0.04, 0.04, ry); box(M.iron, px, 0.1, pz, 0.94, 0.04, 0.04, ry); for (let i = 0; i < 6; i++) { const [qx, qz] = at2(-0.4 + i * 0.16, 0.12); box(M.iron, qx, 1.0, qz, 0.015, 1.9, 0.015, ry); } return true; };
+    const linenShelf = () => { const [px, pz] = at2(0, 0.25); for (const s2 of [-0.78, 0.78]) { const [qx, qz] = at2(s2, 0.25); box(M.woodD, qx, 1.0, qz, 0.05, 2.0, 0.45, ry); } for (let i = 0; i < 5; i++) { box(M.woodD, px, 0.1 + i * 0.45, pz, 1.6, 0.03, 0.45, ry); for (let k = 0; k < 3; k++) { const [bx, bz] = at2(-0.5 + k * 0.5, 0.25); box(rnd() < 0.2 ? M.sheetB : M.sheet, bx, 0.22 + i * 0.45, bz, 0.42, R(0.12, 0.26), 0.36, ry + R(-0.1, 0.1)); } } solidLocal(px, pz, ry, 1.65, 0.48); return true; };
+    const gauge = () => { const [px, pz] = at2(0, 0.08); cyl(M.steel, px, 1.6, pz, 0.14, 0.05, ry, Math.PI / 2); box(M.paper, px, 1.6, pz, 0.2, 0.2, 0.06, ry); return false; };
+    const oven = () => { const [px, pz] = at2(0, 0.55); box(M.iron, px, 0.95, pz, 1.7, 1.9, 1.1, ry); box(M.rust, px, 1.95, pz, 1.8, 0.12, 1.2, ry); const [dx, dz] = at2(0, 1.11); box(M.black, dx, 0.9, dz, 0.9, 0.7, 0.02, ry); const [ex, ez] = at2(0, 1.12); box(M.ember, ex, 0.75, ez, 0.82, 0.2, 0.01, ry); const [hx, hz] = at2(0.62, 1.2); box(M.iron, hx, 1.0, hz, 0.06, 0.8, 0.5, ry + 0.9); const [fx, fz] = at2(0, 1.5); fixtures.push({ x: fx, y: 0.9, z: fz, kind: 'fire', fate: 9, cur: 0, dip: 0, col: 0xff6a20 }); solidLocal(px, pz, ry, 1.75, 1.15); navBlock.add(r * W + c); return true; };
+    const bagGurney = () => { const r2 = gurney(); const [px, pz] = at2(0, 0.48); const Lb = local(px, pz, ry + Math.PI / 2); mg.add(M.bag, CAP_BAG, mtx(px, 1.0, pz, ry + Math.PI / 2, 0.28, 0.85, 0.22, 0, Math.PI / 2)); return r2; };
+    const labBench = () => { const [px, pz] = at2(0, 0.4); box(M.paint, px, 0.45, pz, 1.7, 0.9, 0.75, ry); box(M.black, px, 0.92, pz, 1.74, 0.04, 0.8, ry); for (let i = 0; i < 5; i++) { const [gx, gz] = at2(R(-0.7, 0.7), R(0.2, 0.6)); cyl(rnd() < 0.5 ? M.jar : M.glass, gx, 1.02, gz, R(0.03, 0.06), R(0.1, 0.25)); } if (rnd() < 0.4) decalFloor(M.splat, px, pz + 0.6, 1.2); solidLocal(px, pz, ry, 1.75, 0.8); return true; };
+    const jarShelf = () => { const [px, pz] = at2(0, 0.22); for (const s2 of [-0.78, 0.78]) { const [qx, qz] = at2(s2, 0.22); box(M.metal, qx, 1.0, qz, 0.04, 2.0, 0.42, ry); } for (let i = 0; i < 4; i++) { box(M.metal, px, 0.3 + i * 0.5, pz, 1.6, 0.025, 0.42, ry); for (let k = 0; k < 4; k++) if (rnd() < 0.8) { const [bx, bz] = at2(-0.55 + k * 0.37, 0.22); const hh = R(0.2, 0.32); cyl(M.jar, bx, 0.32 + i * 0.5 + hh / 2, bz, 0.08, hh); mg.add(rnd() < 0.5 ? M.skinOrg : M.coal, SPH, mtx(bx, 0.32 + i * 0.5 + hh * 0.45, bz, 0, 0.05, 0.06, 0.05)); } } solidLocal(px, pz, ry, 1.65, 0.45); return true; };
     switch (kind) {
       case 'office': return p < 0.42 ? desk() : p < 0.62 ? fileCab() : p < 0.78 ? shelf('files') : false;
       case 'store': return p < 0.35 ? shelf() : p < 0.6 ? crates() : p < 0.7 ? barrel() : false;
@@ -439,6 +485,15 @@ export function buildLevel(lv, idx) {
       case 'morgue': return p < 0.5 ? body() : p < 0.65 ? fileCab() : false;
       case 'pharm': return p < 0.6 ? shelf('files') : p < 0.75 ? desk() : false;
       case 'elec': return p < 0.3 ? switchboard() : p < 0.5 ? gurney() : false;
+      case 'attic': return p < 0.25 ? crates() : p < 0.4 ? covered() : p < 0.5 ? trunk() : p < 0.58 ? bedframe() : p < 0.66 ? (hangSheet(...at2(R(-0.4, 0.4), 0.8)), false) : false;
+      case 'archive': return p < 0.7 ? shelf('files') : p < 0.8 ? fileCab() : false;
+      case 'linen': return p < 0.45 ? linenShelf() : p < 0.6 ? (hangSheet(...at2(0, 0.7)), false) : false;
+      case 'boiler': return (pipes(), p < 0.2 ? gauge() : p < 0.35 ? barrel() : false);
+      case 'oven': return p < 0.55 ? oven() : p < 0.75 ? bagGurney() : false;
+      case 'coal': return p < 0.4 ? crates() : p < 0.55 ? barrel() : false;
+      case 'lab': return p < 0.4 ? labBench() : p < 0.65 ? jarShelf() : p < 0.75 ? sink() : false;
+      case 'cage': return p < 0.35 ? crates() : p < 0.55 ? bagGurney() : false;
+      case 'tanks': return p < 0.35 ? jarShelf() : p < 0.5 ? switchboard() : false;
       case 'chapel': return p < 0.5 ? candle() : false;
       case 'tower': return p < 0.3 ? crates() : p < 0.5 ? candle() : false;
       case 'yard': return p < 0.2 ? bench() : false;
@@ -450,12 +505,32 @@ export function buildLevel(lv, idx) {
     const L = local(x, z, ry);
     if (kind === 'day' && p < 0.5) { box(M.wood, x, 0.74, z, 1.4, 0.05, 0.9, ry); for (const [lx, lz] of [[-0.62, -0.38], [0.62, -0.38], [-0.62, 0.38], [0.62, 0.38]]) { const [qx, qz] = L(lx, lz); box(M.woodD, qx, 0.36, qz, 0.05, 0.72, 0.05, ry); } for (const s of [-1, 1]) chair(...L(R(-0.3, 0.3), s * 0.75), ry + (s > 0 ? Math.PI : 0) + R(-0.4, 0.4), rnd() < 0.35); paperStack(x, 0.77, z, 3); solidLocal(x, z, ry, 1.45, 0.95); return true; }
     if ((kind === 'hosp' || kind === 'op' || kind === 'elec') && p < 0.45) { box(M.steel, x, 0.85, z, 2.0, 0.06, 0.7, ry); box(M.leather, x, 0.92, z, 1.9, 0.08, 0.62, ry); for (const [lx, lz] of [[-0.9, -0.3], [0.9, -0.3], [-0.9, 0.3], [0.9, 0.3]]) { const [qx, qz] = L(lx, lz); box(M.steel, qx, 0.42, qz, 0.04, 0.84, 0.04, ry); } for (const s of [-1, 1]) { const [qx, qz] = L(s * 0.6, 0.36); box(M.leather, qx, 0.98, qz, 0.08, 0.04, 0.3, ry); } if (kind === 'op') { cyl(M.steel, x, 2.6, z, 0.02, 1.4); mg.add(M.steel, SPH, mtx(x, 2.0, z, 0, 0.32, 0.1, 0.32)); fixtures.push({ x, y: 1.9, z, kind: 'oplamp', fate: 3, cur: 0, dip: 0, col: 0xfff4e0 }); } decalFloor(M.blood, x + R(-0.5, 0.5), z + R(-0.5, 0.5), 1.4); solidLocal(x, z, ry, 2.0, 0.72); return true; }
+    if (kind === 'archive' && p < 0.75) { const ax = rnd() < 0.5 ? 0 : Math.PI / 2, L2 = local(x, z, ax); for (const sd of [-1, 1]) { const [qx, qz] = L2(0, sd * 0.22); box(M.metal, qx, 1.1, qz, 1.9, 2.2, 0.03, ax); for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) if (rnd() < 0.8) { const [bx, bz] = L2(-0.76 + k * 0.38, sd * 0.38); const hh = R(0.2, 0.34); box(pick([M.box, M.woodL, M.green, M.paper]), bx, 0.12 + i * 0.44 + hh / 2, bz, 0.3, hh, 0.28, ax + R(-0.1, 0.1)); } } for (let i = 0; i < 6; i++) box(M.metal, x, 0.1 + i * 0.44, z, 1.9, 0.025, 0.8, ax); solidLocal(x, z, ax, 1.95, 0.82); return true; }
+    if (kind === 'attic' && p < 0.35) { box(M.woodD, x, 1.35, z, 0.22, 2.7, 0.22); box(M.woodD, x, 2.55, z, 2.0, 0.2, 0.2, ry); if (rnd() < 0.5) covered2(x + R(-0.5, 0.5), z + R(-0.5, 0.5)); addSolid(x, z, 0.26, 0.26); return true; }
+    if ((kind === 'attic' || kind === 'linen') && p < 0.48) { hangSheet(x + R(-0.4, 0.4), z + R(-0.4, 0.4)); if (rnd() < 0.5) hangSheet(x + R(-0.6, 0.6), z + R(-0.6, 0.6)); return false; }
+    if (kind === 'boiler' && p < 0.45) { cyl(M.rust, x, 1.9, z, 1.0, 3.8); cyl(M.iron, x, 3.85, z, 0.6, 0.2); cyl(M.pipe, x, 4.7, z, 0.2, 1.7); const [dx, dz] = L(0, 1.01); box(M.iron, dx, 0.9, dz, 0.7, 0.6, 0.06, ry); box(M.ember, dx, 0.8, dz + 0.0, 0.5, 0.18, 0.07, ry); const [fx, fz] = L(0, 1.4); fixtures.push({ x: fx, y: 0.9, z: fz, kind: 'fire', fate: 9, cur: 0, dip: 0, col: 0xff6a20 }); addSolid(x, z, 2.1, 2.1); return true; }
+    if (kind === 'coal' && p < 0.5) { mg.add(M.coal, new THREE.ConeGeometry(1, 1, 9), mtx(x + R(-0.3, 0.3), 0.45, z + R(-0.3, 0.3), R(0, 3), R(1.1, 1.6), R(0.7, 1.2), R(1.1, 1.6))); addSolid(x, z, 1.6, 1.6); return true; }
+    if (kind === 'lab' && p < 0.45) { box(M.paint, x, 0.45, z, 1.8, 0.9, 0.9, ry); box(M.black, x, 0.92, z, 1.84, 0.04, 0.94, ry); for (let i = 0; i < 6; i++) { const [gx, gz] = L(R(-0.75, 0.75), R(-0.35, 0.35)); cyl(rnd() < 0.5 ? M.jar : M.glass, gx, 1.02, gz, R(0.03, 0.07), R(0.1, 0.3)); } if (rnd() < 0.5) decalFloor(M.blood, x, z, 1.6); solidLocal(x, z, ry, 1.85, 0.95); return true; }
+    if (kind === 'tanks' && p < 0.7) { cyl(M.iron, x, 0.15, z, 0.72, 0.3); cyl(M.iron, x, 2.75, z, 0.72, 0.2); cyl(M.liquid, x, 1.45, z, 0.62, 2.3); corpse(x, z, R(0, TAU), 'float', 0.15); const tg = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 2.4, 24, 1, true), M.glass); tg.position.set(x, 1.45, z); group.add(tg); fixtures.push({ x, y: 1.2, z, kind: 'tank', fate: (c + r) % 10, cur: 0, dip: 0, col: 0x50ff90 }); addSolid(x, z, 1.4, 1.4); return true; }
+    if (kind === 'cage' && p < 0.3) { for (let i = 0; i < 8; i++) { const a2 = i / 8 * TAU; cyl(M.iron, x + Math.cos(a2) * 0.6, 0.6, z + Math.sin(a2) * 0.6, 0.015, 1.2, 0, 0, 0, CYL6); } box(M.iron, x, 1.2, z, 1.25, 0.04, 1.25, 0); box(M.iron, x, 0.02, z, 1.25, 0.04, 1.25, 0); decalFloor(M.blood, x, z, 1.4); addSolid(x, z, 1.3, 1.3); return true; }
     if (kind === 'pump' && p < 0.4) { cyl(M.rust, x, 0.9, z, 0.6, 1.8); cyl(M.dark, x, 1.85, z, 0.4, 0.15); mg.add(M.rust, TOR, mtx(x, 1.2, z + 0.65, 0, 0.3, 0.3, 0.3)); addSolid(x, z, 1.3, 1.3); return true; }
     if (kind === 'yard' && p < 0.25) { cyl(M.bark, x, 2.0, z, 0.18, 4.0); for (let i = 0; i < 9; i++) mg.add(M.bark, CYL6, mtx(x, 3.2 + i * 0.25, z, R(0, TAU), 0.05, 2.2, 0.05, R(0.6, 1.2), 0)); addSolid(x, z, 0.5, 0.5); return true; }
     if (kind === 'yard' && p < 0.32) { cyl(M.iron, x, 1.8, z, 0.06, 3.6); box(M.dark, x, 3.7, z, 0.36, 0.4, 0.36); fixtures.push({ x, y: 3.6, z, kind: 'post', fate: (c * 3 + r) % 10, cur: 0, dip: 0, col: 0xffd8a0 }); addSolid(x, z, 0.2, 0.2); return true; }
     if ((kind === 'hall' || kind === 'cellhall') && p < 0.12) { box(M.stone ? M.paint : M.paint, x, 2.2, z, 0.5, 4.4, 0.5); addSolid(x, z, 0.52, 0.52); return true; }
     if (kind === 'store' && p < 0.3) { box(M.box, x, 0.35, z, 0.7, 0.7, 0.7, ry); box(M.box, x + 0.1, 0.95, z, 0.5, 0.5, 0.5, ry + 0.4); addSolid(x, z, 0.8, 0.8); return true; }
     return false;
+  }
+
+  // ---------- Leichen ----------
+  { let want = lv.bodies != null ? lv.bodies : 4; const cand = [];
+    for (const room of rooms) { if (room.st.props === 'yard' || room.st.props === 'chapel') continue; for (const [c, r] of room.cells) { if (special(c, r) || used.has(key(c, r)) || nearDoor(c, r)) continue; const wd = DIRS.find(([dc, dr]) => at(c + dc, r + dr) === '#'); cand.push([c, r, wd]); } }
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    for (const [c, r, wd] of cand) {
+      if (want <= 0) break; if (used.has(key(c, r))) continue;
+      if (wd && rnd() < 0.6) { const ry = Math.atan2(-wd[0], -wd[1]); corpse(G.cx(c) + wd[0] * 0.62, G.cz(r) + wd[1] * 0.62, ry, 'sit'); decalWall(M.smear, c, r, wd[0], wd[1], 1.0, 1.4, 0.9); addSolid(G.cx(c) + wd[0] * 0.4, G.cz(r) + wd[1] * 0.4, 0.7, 0.7); }
+      else { const ry = R(0, TAU); corpse(G.cx(c), G.cz(r), ry, rnd() < 0.5 ? 'lie' : 'face'); }
+      used.add(key(c, r)); want--;
+    }
   }
 
   // ---------- Kapelle: Altar und Fenster ----------
@@ -478,7 +553,7 @@ export function buildLevel(lv, idx) {
     const st = room.st; if (st.lamp === 'none' || st.lamp === 'candle') continue;
     for (const [c, r] of room.cells) {
       if (at(c, r) === '~') continue;
-      const x = G.cx(c), z = G.cz(r), sp = st.lamp === 'cage' ? 5.5 : 4.2;
+      const x = G.cx(c), z = G.cz(r), sp = st.lamp === 'cage' ? 6.5 : 5.2;
       if (lamps.some(l => (l.x - x) ** 2 + (l.z - z) ** 2 < sp * sp)) continue;
       let open = 0; for (const [dc, dr] of DIRS) if (isRoom(at(c + dc, r + dr))) open++;
       const ns = isRoom(at(c, r - 1)) && isRoom(at(c, r + 1)) && !(isRoom(at(c - 1, r)) && isRoom(at(c + 1, r)));
@@ -490,8 +565,8 @@ export function buildLevel(lv, idx) {
         for (let i = 0; i < 4; i++) mg.add(M.iron, CYL6, mtx(lx + Math.cos(i * 1.57) * 0.08, 2.2, lz + Math.sin(i * 1.57) * 0.08, 0, 0.008, 0.2, 0.008));
         const f = { x: lx, y: 2.18, z: lz, kind: 'cage', fate, cur: 0, dip: 0, col: 0xffc888 }; fixtures.push(f); lamps.push(f);
       } else if (st.lamp === 'globe') {
-        cyl(M.black, x, h - 0.4, z, 0.006, 0.8); cyl(M.brass, x, h - 0.02, z, 0.06, 0.03);
-        const f = { x, y: h - 0.95, z, kind: 'globe', fate, cur: 0, dip: 0, col: 0xffe0b0, h }; fixtures.push(f); lamps.push(f);
+        { const dr = Math.min(0.95, h * 0.22); cyl(M.black, x, h - dr / 2, z, 0.006, dr); cyl(M.brass, x, h - 0.02, z, 0.06, 0.03); }
+        const f = { x, y: h - Math.min(0.95, h * 0.22), z, kind: 'globe', fate, cur: 0, dip: 0, col: 0xffe0b0, h }; fixtures.push(f); lamps.push(f);
       } else {
         const ry = ns ? Math.PI / 2 : 0, L = local(x, z, ry);
         for (const s of [-0.5, 0.5]) { const [px, pz] = L(s, 0); cyl(M.black, px, h - 0.2, pz, 0.005, 0.4); }
@@ -501,7 +576,7 @@ export function buildLevel(lv, idx) {
     }
   }
   // Leuchtkörper und Lichtkegel als Instanzen (ein Zeichenaufruf je Art)
-  const emitGeo = { tube: new THREE.BoxGeometry(1.18, 0.04, 0.09), globe: new THREE.SphereGeometry(0.17, 16, 12), cage: new THREE.SphereGeometry(0.06, 10, 8), candle: new THREE.SphereGeometry(0.018, 6, 6), exit: new THREE.BoxGeometry(0.7, 0.22, 0.04), oplamp: new THREE.CircleGeometry(0.34, 20), post: new THREE.BoxGeometry(0.3, 0.12, 0.3) };
+  const emitGeo = { fire: new THREE.SphereGeometry(0.01, 4, 3), tank: new THREE.SphereGeometry(0.01, 4, 3), tube: new THREE.BoxGeometry(1.18, 0.04, 0.09), globe: new THREE.SphereGeometry(0.17, 16, 12), cage: new THREE.SphereGeometry(0.06, 10, 8), candle: new THREE.SphereGeometry(0.018, 6, 6), exit: new THREE.BoxGeometry(0.7, 0.22, 0.04), oplamp: new THREE.CircleGeometry(0.34, 20), post: new THREE.BoxGeometry(0.3, 0.12, 0.3) };
   const inst = {};
   for (const k in emitGeo) {
     const list = fixtures.filter(f => f.kind === k); if (!list.length) continue;
@@ -536,5 +611,5 @@ export function buildLevel(lv, idx) {
   group.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.castShadow = false; });
 
   // Nav: blockierte Zellen für Gegner
-  return { G, group, solids, fixtures, doors, hides, drips, exit, water, navBlock, cones, inst, rooms, decals };
+  return { bodiesAt, G, group, solids, fixtures, doors, hides, drips, exit, water, navBlock, cones, inst, rooms, decals };
 }

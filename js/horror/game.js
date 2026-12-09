@@ -82,7 +82,7 @@ export function openHorror(box, K) {
     const blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: vs,
       fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c=texture2D(t,vUv).rgb*.227; c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316; c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.07; gl_FragColor=vec4(c,1.); }' });
     const comp = new THREE.ShaderMaterial({
-      uniforms: { tS: { value: null }, tB: { value: null }, tAO: { value: null }, time: { value: 0 }, fear: { value: 0 }, red: { value: 0 }, fade: { value: 1 }, exposure: { value: 1.55 }, res: { value: new THREE.Vector2(1, 1) }, shake: { value: 0 }, aoK: { value: 0.95 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+      uniforms: { tS: { value: null }, tB: { value: null }, tAO: { value: null }, time: { value: 0 }, fear: { value: 0 }, red: { value: 0 }, fade: { value: 1 }, exposure: { value: 1.3 }, res: { value: new THREE.Vector2(1, 1) }, shake: { value: 0 }, aoK: { value: 0.95 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
       vertexShader: vs,
       fragmentShader: `uniform sampler2D tS,tB,tAO; uniform float time,fear,red,fade,exposure,shake,aoK; uniform vec2 res; uniform vec3 tint; varying vec2 vUv;
         vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
@@ -102,12 +102,13 @@ export function openHorror(box, K) {
           float a=texture2D(tAO,uv).r; col*=mix(1.,a,aoK);
           col+=texture2D(tB,uv).rgb*1.05;
           col*=exposure*tint; col=aces(col);
-          float l=lum(col); col=mix(vec3(l),col,.78-fear*.3);
-          col*=mix(vec3(.82,.96,.94),vec3(1.06,1.,.88),smoothstep(0.,.6,l));
+          float l=lum(col); col=mix(vec3(l),col,.6-fear*.25);
+          col*=mix(vec3(.74,.9,.84),vec3(1.05,.99,.82),smoothstep(0.,.6,l));
+          col*=.95+.05*sin(time*.7);
           col=pow(col,vec3(1./2.2));
-          float v=smoothstep(.95,.14-fear*.12,length(c0*vec2(1.2,1.)));
-          col*=mix(.12,1.,v);
-          col+=(hash(vUv*res+fract(time*7.31)*91.7)-.5)*(.055+fear*.05)*(1.2-l);
+          float v=smoothstep(.88,.1-fear*.1,length(c0*vec2(1.2,1.)));
+          col*=mix(.03,1.,v*v*(3.-2.*v));
+          col+=(hash(vUv*res+fract(time*7.31)*91.7)-.5)*(.075+fear*.06)*(1.2-l);
           col+=(hash(vec2(floor(vUv.y*res.y*.5),floor(time*24.)))-.5)*.008;
           col=mix(col,vec3(.35,0.,0.),red*(1.-v*.4));
           col*=1.-fade;
@@ -142,6 +143,12 @@ export function openHorror(box, K) {
   const flash = new THREE.SpotLight('#fff0dc', 0, 26, 0.48, 0.65, 1.6);
   flash.castShadow = true; flash.shadow.mapSize.set(1024, 1024); flash.shadow.bias = -0.0004; flash.shadow.normalBias = 0.02; flash.shadow.camera.near = 0.1;
   scene.add(flash); scene.add(flash.target);
+  // sichtbarer Lichtkegel der Taschenlampe im Staub
+  const beamGeo = new THREE.CylinderGeometry(0.03, 2.0, 8, 28, 1, true); beamGeo.translate(0, -4, 0); beamGeo.rotateX(-Math.PI / 2);
+  const beam = new THREE.Mesh(beamGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: { value: 0 } },
+    vertexShader: 'varying float vZ; varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vZ=position.z/8.; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: 'uniform float k,t; varying float vZ; varying vec3 vN; varying vec3 vV; varying vec3 vW; float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); } void main(){ float e=pow(abs(dot(vN,vV)),2.5); float n=.75+.25*sin(vW.x*1.7+t*.4)*sin(vW.z*1.3-t*.3)*sin(vW.y*2.1+t*.2); float a=k*e*pow(1.-vZ,2.)*smoothstep(0.,.08,vZ)*n*.035; gl_FragColor=vec4(vec3(1.,.93,.8)*a,1.); }' }));
+  beam.frustumCulled = false; beam.renderOrder = 7; scene.add(beam);
   const POOL = 14, pool = []; for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight('#dfe8ff', 0, 10, 1.7); scene.add(l); pool.push(l); }
   const moon = new THREE.DirectionalLight('#8aa0c8', 0); moon.position.set(60, 40, 10); scene.add(moon); scene.add(moon.target);
 
@@ -164,9 +171,11 @@ export function openHorror(box, K) {
 
   // ---------- Ziele und Inventar ----------
   const itemById = id => { for (const k in LV.items) if (LV.items[k].id === id) return LV.items[k]; return null; };
-  const has = id => S.inv.has(id) || S.used.has(id);
+  const has1 = id => S.inv.has(id) || S.used.has(id);
+  const has = id => Array.isArray(id) ? id.every(has1) : has1(id);
+  const firstMissing = id => Array.isArray(id) ? id.find(x => !has1(x)) : id;
   function goalText() {
-    const need = id => { const it = itemById(id); if (!it) return 'Weg finden'; if (it.kind === 'use') return it.need && !has(it.need) ? need(it.need) : it.label; return (it.kind === 'key' ? 'Finden: ' : '') + it.label.replace(/^Schlüssel /, 'Schlüssel '); };
+    const need = id0 => { const id = firstMissing(id0); const it = itemById(id); if (!it) return 'Weg finden'; if (it.kind === 'use') return it.need && !has(it.need) ? need(it.need) : it.label; return (it.kind === 'key' ? 'Finden: ' : '') + it.label.replace(/^Schlüssel /, 'Schlüssel '); };
     for (const d of L.doors) if (d.kind === 'L' && !S.unlocked.has('L' + d.lock)) { const lk = LV.locks[d.lock]; return has(lk.need) ? 'Die verschlossene Tür aufschließen' : need(lk.need); }
     for (const d of L.doors) if (d.kind === 'g') { const gt = LV.gates[d.gate]; if (!has(gt.need)) return need(gt.need); }
     if (LV.exit.need && !has(LV.exit.need)) return need(LV.exit.need);
@@ -179,7 +188,7 @@ export function openHorror(box, K) {
     q('.hr-inv').innerHTML = names.join('<br>');
     q('.hr-bat i').style.width = Math.round(S.bat * 60) + 'px'; q('.hr-bat i').style.background = S.bat < 0.15 ? '#c84030' : '#c8c0a8';
   }
-  const consumed = id => (LV.locks || []).some((lk, i) => lk.need === id && S.unlocked.has('L' + i));
+  const consumed = id => (LV.locks || []).some((lk, i) => (lk.need === id || (Array.isArray(lk.need) && lk.need.includes(id))) && S.unlocked.has('L' + i));
   function showDocs() { const e = q('.hr-docs'); e.textContent = 'AKTEN ' + S.docs.size + ' / ' + DOC_COUNT; e.style.opacity = 1; clearTimeout(showDocs.t); showDocs.t = setTimeout(() => e.style.opacity = 0, 4000); }
 
   function phones(m) {
@@ -259,10 +268,11 @@ export function openHorror(box, K) {
     const pp = P.pos; let litSum = 0;
     const cand = [];
     for (const f of L.fixtures) {
-      let target = f.kind === 'exit' ? 0.8 : f.fate === 0 ? 0 : f.fate <= 3 ? 0.75 : f.fate <= 5 ? 0.6 : 1;
+      let target = f.kind === 'exit' ? 0.6 : f.kind === 'fire' || f.kind === 'tank' || f.kind === 'moon' ? 1 : f.fate <= 2 ? 0 : f.fate <= 5 ? 0.7 : f.fate <= 7 ? 0.55 : 0.9;
+      if (f.kind === 'fire') target = 0.8 + Math.sin(gtime * 11 + f.x) * 0.12 + Math.sin(gtime * 27 + f.z * 3) * 0.08;
       if (f.kind === 'candle' || f.kind === 'chand') target = 0.7 + Math.sin(gtime * 9 + f.x * 3) * 0.08 + Math.sin(gtime * 23 + f.z) * 0.06;
-      if (S.blackout > 0 && f.kind !== 'candle' && f.kind !== 'exit') target = 0;
-      const flick = f.fate >= 1 && f.fate <= 3;
+      if (S.blackout > 0 && !['candle', 'chand', 'fire', 'moon'].includes(f.kind)) target = 0;
+      const flick = f.fate >= 3 && f.fate <= 5;
       if (target > 0 && flick && Math.random() < 0.06) f.dip = R(0.04, 0.4);
       for (const e of foes) if (e.active && Math.abs(e.pos.x - f.x) < 6 && Math.abs(e.pos.z - f.z) < 6 && Math.random() < 0.03 && f.kind !== 'candle') f.dip = R(0.05, 0.25);
       if (f.dip > 0) { f.dip -= dt; target *= 0.03; }
@@ -272,7 +282,7 @@ export function openHorror(box, K) {
       if (f.cone != null) L.cones.geometry.attributes.aI.array[f.cone] = f.cur * (f.kind === 'globe' ? 0.8 : f.kind === 'post' ? 0.9 : 1);
       f.d2 = (f.x - pp.x) ** 2 + (f.z - pp.z) ** 2;
       if (f.cur > 0.05 && f.d2 < 49 && f.kind !== 'exit') litSum = Math.max(litSum, f.cur * (1 - Math.sqrt(f.d2) / 7));
-      if (f.cur > 0.02 && f.d2 < 500 && !f.quiet) { const i = f.kind === 'tube' ? 6 : f.kind === 'globe' ? 4.2 : f.kind === 'cage' ? 3 : f.kind === 'candle' ? 2.6 : f.kind === 'oplamp' ? 8 : f.kind === 'post' ? 7 : f.kind === 'moon' ? 3.5 : f.kind === 'chand' ? 7 : 1.2; cand.push({ x: f.x, y: f.y - (f.kind === 'tube' ? 0.1 : 0), z: f.z, i: f.cur * i, col: f.col, d2: f.d2, dist: f.kind === 'candle' ? 7 : f.kind === 'post' ? 14 : f.kind === 'exit' ? 4 : f.kind === 'moon' ? 12 : f.kind === 'chand' ? 15 : 10 }); }
+      if (f.cur > 0.02 && f.d2 < 500 && !f.quiet) { const i = f.kind === 'tube' ? 4.4 : f.kind === 'globe' ? 3.2 : f.kind === 'cage' ? 2.6 : f.kind === 'fire' ? 6 : f.kind === 'tank' ? 2.4 : f.kind === 'candle' ? 2.6 : f.kind === 'oplamp' ? 8 : f.kind === 'post' ? 7 : f.kind === 'moon' ? 3.5 : f.kind === 'chand' ? 7 : 1.2; cand.push({ x: f.x, y: f.y - (f.kind === 'tube' ? 0.1 : 0), z: f.z, i: f.cur * i, col: f.col, d2: f.d2, dist: f.kind === 'fire' ? 10 : f.kind === 'tank' ? 6 : f.kind === 'candle' ? 7 : f.kind === 'post' ? 14 : f.kind === 'exit' ? 4 : f.kind === 'moon' ? 12 : f.kind === 'chand' ? 15 : 10 }); }
     }
     if (L.cones) L.cones.geometry.attributes.aI.needsUpdate = true;
     S.lit = litSum;
@@ -476,7 +486,7 @@ export function openHorror(box, K) {
     }
     for (const d of L.doors) {
       if (d.kind === 'L') items.push({ pos: new V3(d.x, 1.1, d.z), r: 2.0, label: 'Tür', hideWhen: () => !d.locked, use() {
-        const lk = LV.locks[d.lock]; if (has(lk.need)) { d.locked = false; S.unlocked.add('L' + d.lock); A.click(new V3(d.x, 1, d.z)); A.door(new V3(d.x, 1, d.z), 'latch'); sub('Aufgeschlossen.', 2); inv(); saveGame(); setGoal(); }
+        const lk = LV.locks[d.lock]; if (has(lk.need)) { d.locked = false; S.unlocked.add('L' + d.lock); A.click(new V3(d.x, 1, d.z)); A.door(new V3(d.x, 1, d.z), 'latch'); sub(Array.isArray(lk.need) ? 'Das Schloss gibt nach.' : 'Aufgeschlossen.', 2); inv(); saveGame(); setGoal(); }
         else { A.door(new V3(d.x, 1, d.z), 'locked'); noise(new V3(d.x, 0, d.z), 3); sub(lk.msg, 3.5); setGoal(true); }
       } });
       if (d.kind === 'g') items.push({ pos: new V3(d.x, 1.2, d.z), r: 2.2, label: 'Gittertor', hideWhen: () => has(LV.gates[d.gate].need), use() { A.bars(new V3(d.x, 1, d.z), 1); noise(new V3(d.x, 0, d.z), 6); sub(LV.gates[d.gate].msg, 3.5); setGoal(true); } });
@@ -567,6 +577,7 @@ export function openHorror(box, K) {
     const far = new V3(P.pos.x + R(-12, 12), 1.5, P.pos.z + R(-12, 12));
     if (kind === 'door') A.door(far, 'slam');
     else if (kind === 'shriek') A.shriek(far, 0.7);
+    else if (kind === 'steps') { for (let i = 0; i < 8; i++) setTimeout(() => !closed && A.step('wood', 1.4, new V3(P.pos.x + 2 - i * 0.6, 3.2, P.pos.z + 1)), i * 480); }
     else if (kind === 'lang') { A.groan(far, 1, 0.5); for (let i = 0; i < 4; i++) setTimeout(() => !closed && A.step('wood', 2, far), 600 + i * 700); }
     else A.whisper(new V3(P.pos.x + 1, 1.6, P.pos.z), 0.6);
     S.tension = Math.max(S.tension, 0.75);
@@ -590,7 +601,8 @@ export function openHorror(box, K) {
   }
   // Ambiente: Geräusche ohne Gefahr
   function ambient(dt) {
-    S.ambT -= dt; if (S.ambT > 0) return; S.ambT = R(14, 38);
+    S.ambT -= dt; if (S.ambT > 0) return; S.ambT = R(8, 24);
+    if (Math.random() < 0.12 && S.blackout <= 0) { S.blackout = R(2, 5); A.powerDown(); S.tension = Math.max(S.tension, 0.6); return; }
     const pick = Math.floor(Math.random() * 7), far = new V3(P.pos.x + R(-18, 18), 1.4, P.pos.z + R(-18, 18));
     if (pick === 0) A.groan(far, 0.3, R(0.7, 1.2));
     else if (pick === 1) A.door(far, Math.random() < 0.5 ? 'bang' : 'creak');
@@ -648,7 +660,7 @@ export function openHorror(box, K) {
     L = buildLevel(LV, i); G = L.G; scene.add(L.group);
     doorMap.clear(); for (const d of L.doors) doorMap.set(d.r * 1000 + d.c, d);
     navCells = []; for (let r = 0; r < G.H; r++) for (let c = 0; c < G.W; c++) { const ch = G.at(c, r); if ('corwhtvzb~'.includes(ch) && !L.navBlock.has(r * G.W + c)) navCells.push([c, r]); }
-    scene.fog.color.setHex(LV.fog[0]); scene.fog.density = LV.fog[1]; scene.background.setHex(LV.rain ? 0x070a10 : 0x000000);
+    scene.fog.color.setHex(LV.fog[0]); scene.fog.color.multiplyScalar(0.6); scene.fog.density = LV.fog[1] * 1.3; scene.background.setHex(LV.rain ? 0x070a10 : 0x000000);
     post.comp.uniforms.tint.value.set(...LV.tint);
     moon.intensity = LV.rain ? 0.45 : 0; hemi.intensity = LV.rain ? 0.07 : 0.035;
     if (LV.rain) { const yard = L.rooms.find(rm => rm.st.ceil === 'sky'); if (yard) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [c, r] of yard.cells) { x0 = Math.min(x0, c * CELL); x1 = Math.max(x1, c * CELL + CELL); z0 = Math.min(z0, r * CELL); z1 = Math.max(z1, r * CELL + CELL); } rain = makeRain(5000, { x0, x1, z0, z1, h: 7 }); scene.add(rain); S.yard = { x0, x1, z0, z1 }; loops.push(A.loop('rainfall', new V3((x0 + x1) / 2, 2, (z0 + z1) / 2))); } } else S.yard = null;
@@ -825,7 +837,7 @@ export function openHorror(box, K) {
       q('.hr-breath i').style.width = (P.breath * 100) + '%';
     }
     // Taschenlampe und Batterie
-    if (P.lamp && mode === 'play') { S.bat = Math.max(0, S.bat - dt / 420); if (S.bat <= 0) { P.lamp = false; A.lampClick(); sub('Die Batterie ist leer. Ich brauche eine neue.', 3.5); } if (Math.random() < dt) inv(); }
+    if (P.lamp && mode === 'play') { S.bat = Math.max(0, S.bat - dt / 380); if (S.bat <= 0) { P.lamp = false; A.lampClick(); sub('Die Batterie ist leer. Ich brauche eine neue.', 3.5); } if (Math.random() < dt) inv(); }
     P.lampDir.lerp(fwdV, Math.min(1, dt * 11)).normalize();
     const camRight = new V3(1, 0, 0).applyQuaternion(cam.quaternion), camUp = new V3(0, 1, 0).applyQuaternion(cam.quaternion);
     flash.position.copy(cam.position).addScaledVector(camRight, 0.16).addScaledVector(camUp, -0.17).addScaledVector(fwdV, 0.1);
@@ -833,10 +845,11 @@ export function openHorror(box, K) {
     let lampI = P.lamp ? 20 * (0.55 + 0.45 * Math.min(1, S.bat * 4)) : 0;
     if (P.lamp && (S.tension > 0.85 || S.bat < 0.12) && Math.random() < 0.06) lampI *= Math.random() * 0.3;
     flash.intensity += (lampI - flash.intensity) * Math.min(1, dt * 30); flash.map = M.cookie;
+    beam.position.copy(flash.position); beam.lookAt(flash.target.position); beam.material.uniforms.k.value = flash.intensity / 20; beam.material.uniforms.t.value = gtime;
 
     updateLights(dt); updateDoors(dt);
     for (const h of L.hides) if (h.hinge) { h.open += (h.target - h.open) * Math.min(1, dt * 10); h.hinge.rotation.y = -h.open; }
-    for (const f of L.fixtures) if (f.fate === 0 && f.d2 < 100 && Math.random() < dt * 0.05 && f.kind === 'tube') { for (let i = 0; i < 12; i++) emit(sparkPts, f.x, f.y, f.z, R(-1, 1), R(-0.5, 1), R(-1, 1)); A.spark(new V3(f.x, f.y, f.z)); f.flashT = 0.08; }
+    for (const f of L.fixtures) if (f.fate <= 1 && f.d2 < 100 && Math.random() < dt * 0.05 && f.kind === 'tube') { for (let i = 0; i < 12; i++) emit(sparkPts, f.x, f.y, f.z, R(-1, 1), R(-0.5, 1), R(-1, 1)); A.spark(new V3(f.x, f.y, f.z)); f.flashT = 0.08; }
     stepSparks(sparkPts, dt);
     for (const dr of L.drips) if (Math.random() < dt * 0.5 && Math.hypot(dr.x - P.pos.x, dr.z - P.pos.z) < 10) A.drip(new V3(dr.x, 0.1, dr.z));
     if (L.water) { M.water.normalMap.offset.x += dt * 0.02; M.water.normalMap.offset.y += dt * 0.013; const ty = S.waterLow ? -0.4 : -0.16; L.water.position.y += (ty - L.water.position.y) * Math.min(1, dt * 0.3); }
@@ -859,7 +872,7 @@ export function openHorror(box, K) {
     if (S.blackout > 0) S.blackout -= dt;
 
     // Stimmung
-    if (mode === 'play') S.tension = Math.max(0.1 + lvI * 0.05, S.tension - dt * 0.05);
+    if (mode === 'play') S.tension = Math.max(0.28 + lvI * 0.035, S.tension - dt * 0.05);
     S.fear += ((mode === 'play' || mode === 'dying' || mode === 'hiding' ? S.tension : 0.2) - S.fear) * Math.min(1, dt * 1.5);
     S.shake = Math.max(0, S.shake - dt * 1.4);
     A.mood(S.fear, LV.rain ? S.rainK : 0, true, S.rainK > 0.6 ? 0 : 1);
