@@ -111,6 +111,7 @@ export function makeAudio() {
       if (kind === 'hum') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 120; const b = filt('bandpass', 240, 4); L.g = gain(0.02); chain(o, b, L.g, p); o.start(); L.s = o; const s2 = src(nb), b2 = filt('bandpass', 4000, 2), g2 = gain(0.008); chain(s2, b2, g2, p); s2.start(); }
       if (kind === 'gen') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 50; const b = filt('lowpass', 260); L.g = gain(0); chain(o, b, L.g, p); o.start(); L.s = o; }
       if (kind === 'water') { const s = src(nb), b = filt('bandpass', 700, 0.5), b2 = filt('lowpass', 1800); L.g = gain(0.12); const am = gain(1); chain(s, b, b2, am, L.g, p); s.start(); L.s = s; L.tick = t => { if (Math.random() < 0.2) am.gain.setTargetAtTime(0.6 + Math.random() * 0.6, t, 0.08); }; }
+      if (kind === 'flies') { const s = src(nb), b = filt('bandpass', 260, 6), b2 = filt('bandpass', 520, 8); L.g = gain(0.09); const am = gain(1); chain(s, b, am, L.g, p); s.connect(b2); b2.connect(am); s.start(); L.s = s; L.tick = t => { am.gain.setTargetAtTime(0.4 + Math.random() * 0.8, t, 0.04); b.frequency.setTargetAtTime(220 + Math.random() * 90, t, 0.05); }; }
       if (kind === 'rainfall') { const s = src(nb), hp = filt('highpass', 1500); L.g = gain(0.2); chain(s, hp, L.g, p); s.start(); L.s = s; }
       loops.push(L); return L;
     },

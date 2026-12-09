@@ -19,6 +19,7 @@ function mats() {
     eye: new THREE.MeshStandardMaterial({ color: '#d8d4c4', roughness: 0.15, emissive: new THREE.Color('#fff2d0'), emissiveIntensity: 0 }),
     rope: std({ color: '#4a3a24', roughness: 1 }), lamp: std({ color: '#222', metalness: 0.7, roughness: 0.4 }), lens: new THREE.MeshBasicMaterial({ color: '#fff4d8' }),
   };
+  for (const k in MATS) MATS[k].name = k;
   return MATS;
 }
 const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
@@ -49,7 +50,7 @@ export function makeInmate(type = 'insasse', seed = 1) {
   const hipH = 0.95 * S;
   const hips = joint(root, 0, hipH, 0);
   const spine = joint(hips, 0, 0.08 * S, 0);
-  mesh(CAP(0.15 * thin, 0.18 * S), top, spine, 0, 0.12 * S, 0, 1.05, 1, 0.75);
+  mesh(CAP(0.155 * thin, 0.18 * S), top, spine, 0, 0.12 * S, 0, 1.1, 1, 0.78);
   const chest = joint(spine, 0, 0.3 * S, 0);
   mesh(CAP(0.17 * thin, 0.16 * S), top, chest, 0, 0.06 * S, 0, 1.15, 1, 0.72);
   // Kittel oder Uniformrock: Kegel von der Brust bis unter die Knie
@@ -83,12 +84,12 @@ export function makeInmate(type = 'insasse', seed = 1) {
   const armLen = (type === 'lang' ? 0.36 : 0.29) * S;
   const arms = [-1, 1].map(s => {
     const sh = joint(chest, s * 0.2 * thin, 0.15 * S, 0);
-    mesh(CAP(0.045 * thin, armLen * 0.85), top === M.uniform ? M.uniform : skin, sh, 0, -armLen / 2, 0);
+    mesh(CAP(0.054 * thin, armLen * 0.85), top === M.uniform ? M.uniform : skin, sh, 0, -armLen / 2, 0); mesh(new THREE.SphereGeometry(0.047 * thin, 10, 8), type === 'waerter' ? M.uniform : skin, sh, 0, -armLen, 0);
     if (type !== 'waerter') mesh(CAP(0.055 * thin, 0.06), top, sh, 0, -0.02, 0);
     const el = joint(sh, 0, -armLen, 0);
-    mesh(CAP(0.038 * thin, armLen * 0.85), type === 'waerter' ? M.uniform : skin, el, 0, -armLen / 2, 0);
+    { const fa = mesh(CAP(0.044 * thin, armLen * 0.85), type === 'waerter' ? M.uniform : skin, el, 0, -armLen / 2, 0); fa.scale.set(1, 1, 0.85); }
     const hand = joint(el, 0, -armLen, 0);
-    mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), skin, hand, 0, -0.04, 0);
+    mesh(new THREE.SphereGeometry(0.045, 10, 8), skin, hand, 0, -0.045, 0, 0.9, 1.15, 0.45);
     const fl = type === 'lang' ? 0.11 : 0.06;
     for (let i = 0; i < 4; i++) { const f = mesh(CAP(0.009, fl), skin, hand, -0.026 + i * 0.017, -0.09 - fl / 2, 0.005); f.rotation.x = 0.2; }
     return { sh, el, hand, s };
@@ -97,11 +98,11 @@ export function makeInmate(type = 'insasse', seed = 1) {
   const legLen = 0.45 * S;
   const legs = [-1, 1].map(s => {
     const th = joint(hips, s * 0.1 * thin, -0.02, 0);
-    mesh(CAP(0.065 * thin, legLen * 0.8), legM, th, 0, -legLen / 2, 0);
+    mesh(CAP(0.082 * thin, legLen * 0.8), legM, th, 0, -legLen / 2, 0);
     const kn = joint(th, 0, -legLen, 0);
-    mesh(CAP(0.05 * thin, legLen * 0.8), legM, kn, 0, -legLen / 2, 0);
+    mesh(new THREE.SphereGeometry(0.066 * thin, 10, 8), legM, kn, 0, 0, 0); { const sh2 = mesh(CAP(0.058 * thin, legLen * 0.8), legM, kn, 0, -legLen / 2, -0.005); sh2.scale.set(1, 1, 1.1); }
     const ft = joint(kn, 0, -legLen, 0);
-    mesh(new THREE.BoxGeometry(0.09, 0.06, 0.24), type === 'waerter' ? M.shoe : skin, ft, 0, -0.02, 0.05);
+    mesh(new THREE.SphereGeometry(0.06, 10, 8), type === 'waerter' ? M.shoe : skin, ft, 0, -0.025, 0.06, 0.8, 0.55, 2.1);
     return { th, kn, ft, s };
   });
   // Taschenlampe des Wärters

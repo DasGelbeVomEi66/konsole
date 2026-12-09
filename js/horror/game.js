@@ -95,7 +95,7 @@ export function openHorror(box, K) {
         void main(){
           vec2 c0=vUv-.5; float r2=dot(c0,c0);
           vec2 uv=.5+c0*(1.-.05*r2-fear*.04*r2);
-          uv+=vec2(sin(uv.y*24.+time*2.7),cos(uv.x*19.+time*2.1))*.0016*fear*fear;
+          uv+=vec2(sin(uv.y*24.+time*2.7),cos(uv.x*19.+time*2.1))*.0004*fear*fear;
           uv+=(vec2(hash(vec2(time,1.)),hash(vec2(1.,time)))-.5)*shake*.02;
           vec2 c=uv-.5; float ca=(.0014+fear*.006)*(.3+r2*4.);
           vec3 col=fxaa(uv); col.r=mix(col.r,texture2D(tS,uv+c*ca).r,.8); col.b=mix(col.b,texture2D(tS,uv-c*ca).b,.8);
@@ -154,8 +154,9 @@ export function openHorror(box, K) {
 
   // ---------- Zustand ----------
   q('.hr-menu').innerHTML = '<div class="hr-load">Lädt …</div>'; q('.hr-fade').style.opacity = 0;
+  let flies = null;
   let L = null, G = null, LV = null, lvI = 0, A = null, dust = null, sparkPts = null, rain = null;
-  const P = { pos: new V3(), yaw: 0, pitch: 0, vel: new V3(), eyeK: 0, floorY: 0, crouch: false, run: false, stamina: 1, bob: 0, lastStep: 0, lamp: true, lampWas: true, lampDir: new V3(0, 0, -1), moving: 0, hidden: null, breath: 1, holding: false, heavy: 0, yawTarget: null, pitchTarget: null, bedK: 0, bedT: 0 };
+  const P = { pos: new V3(), yaw: 0, pitch: 0, vel: new V3(), eyeK: 0, floorY: 0, crouch: false, run: false, stamina: 1, bob: 0, lastStep: 0, lamp: true, lampWas: true, lampDir: new V3(0, 0, -1), moving: 0, hidden: null, breath: 1, holding: false, heavy: 0, yawTarget: null, pitchTarget: null, bedK: 0, bedT: 0, bobK: 0 };
   const IN = { mx: 0, my: 0, mvT: 0, lx: 0, ly: 0, lkT: 0, keys: {} };
   let mode = 'load', gen = 0, gtime = 0, waits = [], items = [], note = null, noteRead = null;
   const S = { tension: 0, fear: 0, fade: 1, fadeTarget: 0, fadeSpeed: 1.2, red: 0, shake: 0, noise: [], lit: 0, blackout: 0, ambT: 20, bat: 1, lvT: 0, playT: 0, waterLow: false, rainK: 0, thunderT: 30, flashK: 0,
@@ -696,6 +697,14 @@ export function openHorror(box, K) {
     // Dauerklänge
     if (LV.water) { for (const [c, r] of G.find('~').filter((_, k) => k % 24 === 0)) loops.push(A.loop('water', new V3(G.cx(c), -0.2, G.cz(r)))); }
     for (const f of L.fixtures.filter(f => f.kind === 'tube').slice(0, 6)) loops.push(A.loop('buzz', new V3(f.x, f.y, f.z)));
+    if (flies) { scene.remove(flies); flies.geometry.dispose(); flies = null; }
+    { const bodies = L.bodiesAt.filter(b => b[2] !== 'float'), n = 22, pos = new Float32Array(bodies.length * n * 3), sd = new Float32Array(bodies.length * n);
+      bodies.forEach((b, i) => { for (let k = 0; k < n; k++) { const o = (i * n + k); pos.set([b[0], (b[3] || 0) + 0.25, b[1]], o * 3); sd[o] = Math.random() * 100; } if (i < 6) loops.push(A.loop('flies', new V3(b[0], 0.4, b[1]))); });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sd', new THREE.BufferAttribute(sd, 1));
+      flies = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
+        vertexShader: 'attribute float sd; uniform float t; void main(){ vec3 p=position; float a=t*(2.+fract(sd)*3.)+sd; p+=vec3(sin(a)*.5+sin(a*2.7+sd)*.2, .25+sin(a*1.7)*.25+fract(sd*7.)*.4, cos(a*1.1)*.5+cos(a*3.1)*.15); vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=max(1.5,9./-mv.z); }',
+        fragmentShader: 'void main(){ if(length(gl_PointCoord-.5)>.5) discard; gl_FragColor=vec4(.02,.02,.015,.9); }' }));
+      flies.frustumCulled = false; scene.add(flies); }
     setupItems(); inv(); lastGoal = '';
   }
   async function start(sv, fresh, transition) {
@@ -815,13 +824,14 @@ export function openHorror(box, K) {
     P.floorY += ((inWater ? (S.waterLow ? -0.5 : -0.5) : 0) - P.floorY) * Math.min(1, dt * 6);
     P.eyeK += ((P.crouch ? 1 : 0) - P.eyeK) * Math.min(1, dt * 7);
     P.bob += dt * sp * (running ? 2.0 : 2.6);
-    let eye = 1.62 - P.eyeK * 0.68 + Math.sin(P.bob * 2) * 0.035 * Math.min(1, sp) + P.floorY;
+    P.bobK += ((running || !playing ? 0 : Math.min(1, sp)) - P.bobK) * Math.min(1, dt * 4);
+    let eye = 1.62 - P.eyeK * 0.68 + Math.sin(P.bob * 2) * 0.012 * P.bobK + P.floorY;
     P.bedK += (P.bedT - P.bedK) * Math.min(1, dt * 5); eye = eye * (1 - P.bedK) + 0.3 * P.bedK;
     if (mode === 'dying' && P.yawTarget != null) { P.yaw += angDiff(P.yawTarget, P.yaw) * Math.min(1, dt * 20); P.pitch += (P.pitchTarget - P.pitch) * Math.min(1, dt * 10); }
     if (mode === 'title') { P.yaw = Math.sin(gtime * 0.07) * 0.3; P.pitch = 0.08 + Math.sin(gtime * 0.1) * 0.04; }
-    const breathe = Math.sin(gtime * (1.3 + S.fear * 2 + P.heavy * 2)) * (0.004 + S.fear * 0.006 + P.heavy * 0.008) * (P.holding ? 0.1 : 1);
+    const breathe = Math.sin(gtime * (1.2 + S.fear)) * (0.003 + S.fear * 0.003) * (P.holding ? 0.1 : 1) * (running ? 0 : 1);
     cam.position.set(P.pos.x, eye + breathe, P.pos.z);
-    cam.rotation.set(P.pitch + breathe * 0.5, P.yaw, Math.sin(P.bob) * 0.006 * Math.min(1, sp) + (S.shake ? (Math.random() - 0.5) * S.shake * 0.04 : 0));
+    cam.rotation.set(P.pitch + breathe * 0.4, P.yaw, S.shake && mode !== 'play' ? (Math.random() - 0.5) * S.shake * 0.04 : 0);
     cam.updateMatrixWorld(); cam.getWorldDirection(fwdV);
     // Schritte und Lärm
     const stepPh = Math.floor(P.bob / Math.PI);
@@ -853,6 +863,7 @@ export function openHorror(box, K) {
     stepSparks(sparkPts, dt);
     for (const dr of L.drips) if (Math.random() < dt * 0.5 && Math.hypot(dr.x - P.pos.x, dr.z - P.pos.z) < 10) A.drip(new V3(dr.x, 0.1, dr.z));
     if (L.water) { M.water.normalMap.offset.x += dt * 0.02; M.water.normalMap.offset.y += dt * 0.013; const ty = S.waterLow ? -0.4 : -0.16; L.water.position.y += (ty - L.water.position.y) * Math.min(1, dt * 0.3); }
+    if (flies) flies.material.uniforms.t.value = gtime;
     for (const g of itemMeshes) g.material.opacity = 0.25 + Math.sin(gtime * 2.4 + g.id) * 0.2;
     const du = dust.material.uniforms; du.t.value = gtime; du.cen.value.copy(cam.position); du.lp.value.copy(flash.position); du.ld.value.copy(P.lampDir); du.lon.value = flash.intensity / 20; du.size.value = 7 * renderer.domElement.height / 900;
     // Hof: Regen und Gewitter

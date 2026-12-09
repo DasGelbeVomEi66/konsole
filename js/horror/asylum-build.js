@@ -94,6 +94,7 @@ function ceilMat(kind) {
     default: return texMat('cplaster', () => AT.plasterCeil());
   }
 }
+const CORPSE = new Map(); let CM = null;
 let PM = null;
 export function propMats() {
   if (PM) return PM;
@@ -165,6 +166,7 @@ const isRoom = ch => PASS.has(ch) && !'dLgq'.includes(ch);
 // ---------- Aufbau ----------
 export function buildLevel(lv, idx) {
   seed = 977 + idx * 131;
+  if (!CM) CM = { skin: std({ map: AT.corpseSkin(), roughness: 0.55 }), cloth: std({ map: AT.corpseCloth(), roughness: 0.75, side: THREE.DoubleSide }), clothD: std({ map: AT.corpseCloth([88, 84, 74]), roughness: 0.75, side: THREE.DoubleSide }), uniform: std({ map: AT.corpseCloth([58, 62, 68]), roughness: 0.8 }) };
   const G = makeGrid(lv), { W, H, at } = G, M = propMats();
   const group = new THREE.Group(), mg = new Merger(), mgNS = new Merger();
   const solids = [], fixtures = [], doors = [], hides = [], drips = [], props = [], glints = [], decals = [], navBlock = new Set(), signs = [];
@@ -399,15 +401,45 @@ export function buildLevel(lv, idx) {
   // Leiche: eine Figur in fester Haltung, in die Levelgeometrie eingebacken
   function corpse(x, z, ry, pose, y0 = 0) {
     const f = makeInmate(pick(['insasse', 'insasse', 'blind', 'waerter']), 500 + corpseN++ + idx * 50), j = f;
-    f.root.position.set(x, y0, z); f.root.rotation.y = ry; bodiesAt.push([x, z, pose]);
-    const A2 = j.arms, Lg = j.legs;
-    if (pose === 'sit') { j.hips.position.y = 0.16; j.spine.rotation.x = -0.25; j.chest.rotation.x = -0.1; j.neck.rotation.set(0.75, 0, R(-0.5, 0.5)); for (const l of Lg) { l.th.rotation.set(-1.45, 0, l.s * R(0.1, 0.35)); l.kn.rotation.x = R(0.1, 0.9); l.ft.rotation.x = -0.3; } for (const a of A2) { a.sh.rotation.set(R(-0.4, 0.1), 0, a.s * R(0.1, 0.4)); a.el.rotation.x = R(-0.6, -0.1); } }
-    else if (pose === 'face') { j.hips.position.y = 0.15; j.hips.rotation.x = Math.PI / 2; j.neck.rotation.set(0, R(-1, 1), 0); for (const a of A2) { a.sh.rotation.set(-2.7 + R(-0.3, 0.3), 0, a.s * R(0.1, 0.6)); a.el.rotation.x = R(-0.8, 0); } for (const l of Lg) { l.th.rotation.set(0, 0, l.s * R(0.05, 0.3)); l.kn.rotation.x = R(0, 0.6); } }
-    else if (pose === 'float') { j.hips.position.y = y0 ? 1.1 : 1.1; j.neck.rotation.set(-0.3, 0, 0.3); for (const a of A2) { a.sh.rotation.set(-0.3, 0, a.s * 0.9); a.el.rotation.x = -0.4; } for (const l of Lg) { l.th.rotation.set(-0.1, 0, l.s * 0.15); l.kn.rotation.x = 0.3; } }
-    else { j.hips.position.y = 0.13; j.hips.rotation.x = -Math.PI / 2; j.neck.rotation.set(-0.2, 0, R(-0.9, 0.9)); for (const a of A2) { a.sh.rotation.set(R(-0.3, 0.3), 0, a.s * R(0.4, 1.5)); a.el.rotation.x = R(-1, 0); } for (const l of Lg) { l.th.rotation.set(0, 0, l.s * R(0.05, 0.35)); l.kn.rotation.x = R(0, 0.5); } }
+    f.root.position.set(x, y0, z); f.root.rotation.y = ry; bodiesAt.push([x, z, pose, y0]);
+    const A2 = j.arms, Lg = j.legs, side = rnd() < 0.5 ? -1 : 1;
+    if (pose === 'sit') { // an die Wand gesackt, Kopf zur Seite auf die Brust, Arme schlaff
+      j.hips.position.y = 0.15; j.hips.rotation.z = side * R(0.05, 0.18); j.spine.rotation.set(-0.2, 0, side * R(0.1, 0.25)); j.chest.rotation.set(0.15, side * 0.15, side * 0.12); j.neck.rotation.set(R(0.45, 0.7), side * R(0.2, 0.5), side * R(0.35, 0.6));
+      Lg.forEach((l, i) => { l.th.rotation.set(-R(1.2, 1.5), side * 0.1, l.s * R(0.25, 0.55)); l.kn.rotation.x = i ? R(0.05, 0.3) : R(0.6, 1.3); l.ft.rotation.set(-0.5, l.s * 0.6, 0); });
+      A2.forEach(a => { a.sh.rotation.set(R(-0.25, 0.15), 0, a.s * R(0.05, 0.25)); a.el.rotation.x = R(-0.9, -0.3); a.hand.rotation.set(0.4, 0, a.s * 0.6); });
+    } else if (pose === 'face') { // bäuchlings, ein Arm unter dem Körper, Kopf seitlich
+      j.hips.position.y = 0.14; j.hips.rotation.set(Math.PI / 2 - 0.05, 0, side * 0.1); j.spine.rotation.set(-0.08, 0, side * 0.12); j.neck.rotation.set(-0.3, side * 1.3, 0);
+      A2.forEach((a, i) => { if (a.s === side) { a.sh.rotation.set(-R(2.2, 2.9), 0, a.s * R(0.3, 0.8)); a.el.rotation.x = -R(0.4, 1.4); } else { a.sh.rotation.set(-0.2, 0, -a.s * 0.25); a.el.rotation.x = -1.2; } });
+      Lg.forEach(l => { l.th.rotation.set(R(-0.4, 0.05), 0, l.s * R(0.1, 0.35)); l.kn.rotation.x = R(0, 1.1); l.ft.rotation.x = 1.2; });
+    } else if (pose === 'float') { j.hips.position.y = 1.1; j.neck.rotation.set(-0.5, 0, 0.4); A2.forEach(a => { a.sh.rotation.set(-0.3, 0, a.s * 0.9); a.el.rotation.x = -0.4; }); Lg.forEach(l => { l.th.rotation.set(-0.1, 0, l.s * 0.15); l.kn.rotation.x = 0.3; }); }
+    else { // auf dem Rücken, ein Knie angewinkelt und gekippt, ein Arm über der Brust, Kopf weggedreht
+      j.hips.position.y = 0.13; j.hips.rotation.set(-Math.PI / 2 + 0.04, 0, side * 0.08); j.chest.rotation.set(0, side * 0.2, 0); j.neck.rotation.set(-0.35, side * R(0.9, 1.3), 0);
+      A2.forEach(a => { if (a.s === side) { a.sh.rotation.set(R(-0.6, 0.2), 0, a.s * R(1.0, 1.7)); a.el.rotation.x = -R(0.2, 0.9); } else { a.sh.rotation.set(-0.9, 0, -a.s * 0.5); a.el.rotation.x = -1.6; } });
+      Lg.forEach((l, i) => { if (i) { l.th.rotation.set(-R(0.5, 0.9), 0, l.s * R(0.4, 0.8)); l.kn.rotation.x = R(0.9, 1.5); } else { l.th.rotation.set(0, 0, l.s * R(0.1, 0.25)); l.kn.rotation.x = R(0, 0.2); } l.ft.rotation.set(0.9, l.s * 0.5, 0); });
+    }
     f.root.updateMatrixWorld(true);
-    f.root.traverse(o => { if (o.isMesh) (o.material.transparent ? mgNS : mg).add(o.material, o.geometry, o.matrixWorld); });
-    if (pose !== 'float') { decalFloor(M.blood, x + R(-0.3, 0.3), z + R(-0.3, 0.3), R(2.0, 3.0), y0); decalFloor(M.blood, x + R(-0.5, 0.5), z + R(-0.5, 0.5), R(1.2, 1.8), y0); if (rnd() < 0.7) decalFloor(M.splat, x + R(-0.9, 0.9), z + R(-0.9, 0.9), R(1.4, 2.2)); }
+    f.root.traverse(o => { if (!o.isMesh) return; let m = o.material; if (pose !== 'float' || true) m = corpseMat(m); (m.transparent ? mgNS : mg).add(m, o.geometry, o.matrixWorld); });
+    if (pose === 'float') return;
+    // Blutlache: länglich unter dem Körper, dazu Spritzer und eine Spur
+    const L2 = local(x, z, ry), [bx, bz] = pose === 'sit' ? L2(0, 0.35) : L2(0, -0.2);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(R(1.3, 1.7), pose === 'sit' ? R(1.2, 1.6) : R(2.3, 2.9)), M.blood); pool.rotation.order = 'YXZ'; pool.rotation.set(-Math.PI / 2, ry, 0); pool.position.set(bx, y0 + 0.006 + decals.length * 0.0001, bz); group.add(pool); decals.push(pool);
+    decalFloor(M.blood, x + R(-0.4, 0.4), z + R(-0.4, 0.4), R(1.2, 1.8), y0);
+    if (rnd() < 0.8) decalFloor(M.splat, x + R(-1, 1), z + R(-1, 1), R(1.4, 2.2), y0);
+    // halb zugedeckt mit einem blutigen Laken
+    if (pose !== 'sit' && rnd() < 0.55) {
+      const sg = new THREE.PlaneGeometry(1.15, 1.6, 10, 16); sg.rotateX(-Math.PI / 2); const pa = sg.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const px = pa.getX(i), pz = pa.getZ(i), body = Math.max(0, 1 - (px / 0.32) ** 2) * (pz < -0.55 ? 0.6 : 1); const edge = Math.max(0, (Math.abs(px) - 0.3) / 0.27); pa.setY(i, Math.max(0.012, 0.04 + body * 0.33 + Math.sin(px * 9 + pz * 5) * 0.015 - edge * edge * 0.36)); }
+      sg.computeVertexNormals(); if (!M.sheetC) { M.sheetC = M.sheetB.clone(); M.sheetC.color.set('#8a847a'); } const sh = new THREE.Mesh(sg, M.sheetC); const [sx, sz] = L2(0, R(0.0, 0.25)); sh.position.set(sx, y0, sz); sh.rotation.y = ry + R(-0.12, 0.12); sh.castShadow = sh.receiveShadow = true; group.add(sh);
+    }
+  }
+  function corpseMat(m) {
+    if (CORPSE.has(m)) return CORPSE.get(m);
+    let r = m; const n = m.name || '';
+    if (n.startsWith('skin')) r = CM.skin;
+    else if (n === 'gown' || n === 'gownD' || n === 'bandage') r = n === 'gownD' ? CM.clothD : CM.cloth;
+    else if (n === 'uniform') r = CM.uniform;
+    else if (n === 'eye') { r = m.clone(); r.emissiveIntensity = 0; r.color.set('#b8b4a0'); r.roughness = 0.4; }
+    CORPSE.set(m, r); return r;
   }
   function decalFloor(mat, x, z, s, fy = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * R(0.7, 1)), mat); m.rotation.x = -Math.PI / 2; m.rotation.z = R(0, TAU); m.position.set(x, fy + 0.006 + decals.length * 0.0001, z); m.receiveShadow = true; group.add(m); decals.push(m); }
   function decalWall(mat, c, r, dc, dr, y, w, h) { const x = G.cx(c) + dc * 0.985, z = G.cz(r) + dr * 0.985, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = Math.atan2(-dc, -dr); group.add(m); decals.push(m); }
@@ -511,7 +543,7 @@ export function buildLevel(lv, idx) {
     if (kind === 'boiler' && p < 0.45) { cyl(M.rust, x, 1.9, z, 1.0, 3.8); cyl(M.iron, x, 3.85, z, 0.6, 0.2); cyl(M.pipe, x, 4.7, z, 0.2, 1.7); const [dx, dz] = L(0, 1.01); box(M.iron, dx, 0.9, dz, 0.7, 0.6, 0.06, ry); box(M.ember, dx, 0.8, dz + 0.0, 0.5, 0.18, 0.07, ry); const [fx, fz] = L(0, 1.4); fixtures.push({ x: fx, y: 0.9, z: fz, kind: 'fire', fate: 9, cur: 0, dip: 0, col: 0xff6a20 }); addSolid(x, z, 2.1, 2.1); return true; }
     if (kind === 'coal' && p < 0.5) { mg.add(M.coal, new THREE.ConeGeometry(1, 1, 9), mtx(x + R(-0.3, 0.3), 0.45, z + R(-0.3, 0.3), R(0, 3), R(1.1, 1.6), R(0.7, 1.2), R(1.1, 1.6))); addSolid(x, z, 1.6, 1.6); return true; }
     if (kind === 'lab' && p < 0.45) { box(M.paint, x, 0.45, z, 1.8, 0.9, 0.9, ry); box(M.black, x, 0.92, z, 1.84, 0.04, 0.94, ry); for (let i = 0; i < 6; i++) { const [gx, gz] = L(R(-0.75, 0.75), R(-0.35, 0.35)); cyl(rnd() < 0.5 ? M.jar : M.glass, gx, 1.02, gz, R(0.03, 0.07), R(0.1, 0.3)); } if (rnd() < 0.5) decalFloor(M.blood, x, z, 1.6); solidLocal(x, z, ry, 1.85, 0.95); return true; }
-    if (kind === 'tanks' && p < 0.7) { cyl(M.iron, x, 0.15, z, 0.72, 0.3); cyl(M.iron, x, 2.75, z, 0.72, 0.2); cyl(M.liquid, x, 1.45, z, 0.62, 2.3); corpse(x, z, R(0, TAU), 'float', 0.15); const tg = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 2.4, 24, 1, true), M.glass); tg.position.set(x, 1.45, z); group.add(tg); fixtures.push({ x, y: 1.2, z, kind: 'tank', fate: (c + r) % 10, cur: 0, dip: 0, col: 0x50ff90 }); addSolid(x, z, 1.4, 1.4); return true; }
+    if (kind === 'tanks' && p < 0.4) { cyl(M.iron, x, 0.15, z, 0.72, 0.3); cyl(M.iron, x, 2.75, z, 0.72, 0.2); cyl(M.liquid, x, 1.45, z, 0.62, 2.3); corpse(x, z, R(0, TAU), 'float', 0.15); const tg = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 2.4, 24, 1, true), M.glass); tg.position.set(x, 1.45, z); group.add(tg); fixtures.push({ x, y: 1.2, z, kind: 'tank', fate: (c + r) % 10, cur: 0, dip: 0, col: 0x50ff90 }); addSolid(x, z, 1.4, 1.4); return true; }
     if (kind === 'cage' && p < 0.3) { for (let i = 0; i < 8; i++) { const a2 = i / 8 * TAU; cyl(M.iron, x + Math.cos(a2) * 0.6, 0.6, z + Math.sin(a2) * 0.6, 0.015, 1.2, 0, 0, 0, CYL6); } box(M.iron, x, 1.2, z, 1.25, 0.04, 1.25, 0); box(M.iron, x, 0.02, z, 1.25, 0.04, 1.25, 0); decalFloor(M.blood, x, z, 1.4); addSolid(x, z, 1.3, 1.3); return true; }
     if (kind === 'pump' && p < 0.4) { cyl(M.rust, x, 0.9, z, 0.6, 1.8); cyl(M.dark, x, 1.85, z, 0.4, 0.15); mg.add(M.rust, TOR, mtx(x, 1.2, z + 0.65, 0, 0.3, 0.3, 0.3)); addSolid(x, z, 1.3, 1.3); return true; }
     if (kind === 'yard' && p < 0.25) { cyl(M.bark, x, 2.0, z, 0.18, 4.0); for (let i = 0; i < 9; i++) mg.add(M.bark, CYL6, mtx(x, 3.2 + i * 0.25, z, R(0, TAU), 0.05, 2.2, 0.05, R(0.6, 1.2), 0)); addSolid(x, z, 0.5, 0.5); return true; }

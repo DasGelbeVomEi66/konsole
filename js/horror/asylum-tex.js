@@ -203,7 +203,7 @@ export function panelCeil() {
 
 // ---------- Dekore ----------
 function clampTex(c) { const t = toTex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
-export function bloodPool() { const S = 256, c = cv(S, S), x = c.getContext('2d'); for (let i = 0; i < 16; i++) stain(x, 128 + R(-50, 50), 128 + R(-40, 40), R(15, 70), 'rgba(55,4,3,A)', R(0.6, 0.95)); for (let i = 0; i < 30; i++) { x.fillStyle = 'rgba(50,3,3,.85)'; x.beginPath(); x.arc(128 + R(-115, 115), 128 + R(-115, 115), R(1, 5), 0, TAU); x.fill(); } return clampTex(c); }
+export function bloodPool() { const S = 256, c = cv(S, S), x = c.getContext('2d'); for (let i = 0; i < 16; i++) stain(x, 128 + R(-50, 50), 128 + R(-40, 40), R(15, 70), 'rgba(105,8,6,A)', R(0.6, 0.95)); for (let i = 0; i < 6; i++) stain(x, 128 + R(-30, 30), 128 + R(-30, 30), R(10, 40), 'rgba(40,2,2,A)', R(0.6, 0.9)); for (let i = 0; i < 30; i++) { x.fillStyle = 'rgba(90,6,5,.85)'; x.beginPath(); x.arc(128 + R(-115, 115), 128 + R(-115, 115), R(1, 5), 0, TAU); x.fill(); } return clampTex(c); }
 export function bloodDrip() { const W = 256, H = 512, c = cv(W, H), x = c.getContext('2d'); for (let i = 0; i < 8; i++) stain(x, R(60, 196), R(40, 140), R(15, 50), 'rgba(70,6,4,A)', R(0.5, 0.9)); for (let i = 0; i < 9; i++) { const sx = R(70, 190), len = R(100, 420), w = R(2, 7); const g = x.createLinearGradient(0, 80, 0, 80 + len); g.addColorStop(0, 'rgba(70,6,4,.85)'); g.addColorStop(0.9, 'rgba(60,4,3,.7)'); g.addColorStop(1, 'rgba(60,4,3,0)'); x.fillStyle = g; x.fillRect(sx, 80, w, len); x.beginPath(); x.arc(sx + w / 2, 80 + len * 0.92, w * 0.9, 0, TAU); x.fill(); } return clampTex(c); }
 export function bloodSmear() { const W = 512, H = 256, c = cv(W, H), x = c.getContext('2d'); for (let k = 0; k < 4; k++) { x.strokeStyle = `rgba(70,6,4,${R(0.4, 0.8)})`; x.lineCap = 'round'; x.lineWidth = R(8, 22); x.beginPath(); let px = 30, py = 128 + R(-50, 50); x.moveTo(px, py); for (let i = 0; i < 12; i++) { px += R(25, 45); py += R(-12, 12); x.lineTo(px, py); } x.stroke(); } for (let i = 0; i < 4; i++) { const hx = R(60, 450), hy = R(40, 200); x.fillStyle = 'rgba(70,6,4,.7)'; x.beginPath(); x.ellipse(hx, hy, 16, 20, 0, 0, TAU); x.fill(); for (let f = 0; f < 4; f++) { x.beginPath(); x.ellipse(hx - 14 + f * 9, hy - 28, 4, 10, 0, 0, TAU); x.fill(); } } return clampTex(c); }
 export function scrawl(text, col = 'rgba(80,8,6,.85)') { const W = 1024, H = 256, c = cv(W, H), x = c.getContext('2d'); x.fillStyle = col; let fs = 120; x.font = `bold ${fs}px "Comic Sans MS", "Segoe Print", cursive`; while (x.measureText(text).width > W - 60 && fs > 40) { fs -= 6; x.font = `bold ${fs}px "Comic Sans MS", "Segoe Print", cursive`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(W / 2, H / 2); x.rotate(R(-0.06, 0.06)); x.fillText(text, 0, 0); x.restore(); for (let i = 0; i < 14; i++) { const sx = R(80, W - 80), len = R(20, 90); x.fillRect(sx, H / 2 + 30, R(2, 5), len); } return clampTex(c); }
@@ -295,5 +295,28 @@ export function bloodSheet() {
   noiseLayer(c, 0.1, 0.8, 0.4);
   for (let i = 0; i < 6; i++) stain(x, R(0, S), R(0, S), R(20, 60), 'rgba(90,70,40,A)', R(0.2, 0.4));
   for (let i = 0; i < 4; i++) stain(x, R(40, 216), R(40, 216), R(25, 70), 'rgba(80,6,4,A)', R(0.7, 0.95));
+  return toTex(c);
+}
+
+// ---------- Leichen ----------
+// Fahle, graublaue Haut mit Totenflecken, Blutergüssen, Adern und eingetrocknetem Blut
+export function corpseSkin() {
+  const S = 512, c = cv(S, S), x = c.getContext('2d'); x.fillStyle = 'rgb(104,100,94)'; x.fillRect(0, 0, S, S);
+  noiseLayer(c, 0.07, 0.6, 0.4);
+  for (let i = 0; i < 18; i++) stain(x, R(0, S), R(0, S), R(30, 110), 'rgba(90,60,110,A)', R(0.2, 0.45));     // Totenflecken
+  for (let i = 0; i < 10; i++) stain(x, R(0, S), R(0, S), R(10, 40), 'rgba(70,90,60,A)', R(0.15, 0.35));     // Verfärbung
+  for (let i = 0; i < 70; i++) { x.strokeStyle = `rgba(60,60,110,${R(0.15, 0.35)})`; x.lineWidth = R(0.6, 2); x.beginPath(); let px = R(0, S), py = R(0, S); x.moveTo(px, py); for (let k = 0; k < 7; k++) { px += R(-14, 14); py += R(-14, 14); x.lineTo(px, py); } x.stroke(); }
+  for (let i = 0; i < 16; i++) stain(x, R(0, S), R(0, S), R(10, 60), 'rgba(60,4,3,A)', R(0.5, 0.9));       // Blut
+  for (let i = 0; i < 12; i++) { const px = R(0, S), py = R(0, S); x.strokeStyle = 'rgba(70,6,4,.8)'; x.lineWidth = R(1, 3); x.beginPath(); x.moveTo(px, py); x.lineTo(px + R(-30, 30), py + R(-30, 30)); x.stroke(); } // Schnitte
+  return toTex(c);
+}
+// Stoff, der sich mit Blut vollgesogen hat
+export function corpseCloth(base = [116, 114, 102]) {
+  const S = 512, c = cv(S, S), x = c.getContext('2d'); x.fillStyle = `rgb(${base})`; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < S; i += 26) { x.fillStyle = 'rgba(60,70,90,.18)'; x.fillRect(i, 0, 9, S); }
+  noiseLayer(c, 0.14, 0.8, 0.5);
+  for (let i = 0; i < 12; i++) stain(x, R(0, S), R(0, S), R(20, 90), 'rgba(70,55,30,A)', R(0.25, 0.5));
+  for (let i = 0; i < 9; i++) stain(x, R(0, S), R(0, S), R(50, 160), 'rgba(55,3,2,A)', R(0.65, 0.95));
+  for (let i = 0; i < 20; i++) { const sx = R(0, S); const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, 'rgba(60,3,2,.0)'); g.addColorStop(0.5, 'rgba(60,3,2,.6)'); g.addColorStop(1, 'rgba(60,3,2,0)'); x.fillStyle = g; x.fillRect(sx, R(0, S / 2), R(3, 10), R(60, 260)); }
   return toTex(c);
 }
