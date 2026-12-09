@@ -1,4 +1,4 @@
-// Kanal-Eintrag für FOSSIL (Horror). Lädt das Spiel erst beim Öffnen.
+// Kanal-Eintrag für St. Aurel (Horror). Lädt das Spiel erst beim Öffnen.
 import { openHorror } from './game.js';
 
 const tileSVG = big => `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">
@@ -13,7 +13,7 @@ const tileSVG = big => `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid
   <ellipse cx="160" cy="112" rx="70" ry="50" fill="url(#hrl${big})"/>
   <g class="he"><ellipse cx="150" cy="104" rx="3.2" ry="2" fill="#f0dc70"/><ellipse cx="168" cy="102" rx="3.2" ry="2" fill="#f0dc70"/></g>
   <line x1="160" y1="0" x2="160" y2="40" stroke="#111" stroke-width="2"/><path d="M148 40 L172 40 L166 48 L154 48Z" fill="#1d2a22"/><circle cx="160" cy="50" r="3" fill="#3a3020"/>
-  ${big ? '<text x="160" y="186" text-anchor="middle" font-family="Georgia,serif" font-size="26" letter-spacing="8" fill="#cfc6b0">FOSSIL</text>' : '<text x="160" y="188" text-anchor="middle" font-family="Georgia,serif" font-size="18" letter-spacing="6" fill="#8f887a">FOSSIL</text>'}</svg>`;
+  ${big ? '<text x="160" y="186" text-anchor="middle" font-family="Georgia,serif" font-size="24" letter-spacing="6" fill="#cfc6b0">ST. AUREL</text>' : '<text x="160" y="188" text-anchor="middle" font-family="Georgia,serif" font-size="17" letter-spacing="4" fill="#8f887a">ST. AUREL</text>'}</svg>`;
 
 const HorrorChannel = { id: 'horror', name: 'Horror-Kanal', music: 'none', tile: el => el.innerHTML = tileSVG(0), preview: el => el.innerHTML = tileSVG(1), open: (box, K) => openHorror(box, K) };
 if (window.K && K.addChannel) K.addChannel(HorrorChannel); else addEventListener('load', () => K.addChannel(HorrorChannel));

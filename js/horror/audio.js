@@ -110,6 +110,7 @@ export function makeAudio() {
       if (kind === 'steam') { const s2 = src(nb), hp = filt('highpass', 2500); L.g = gain(0.14); chain(s2, hp, L.g, p); s2.start(); L.s = s2; }
       if (kind === 'hum') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 120; const b = filt('bandpass', 240, 4); L.g = gain(0.02); chain(o, b, L.g, p); o.start(); L.s = o; const s2 = src(nb), b2 = filt('bandpass', 4000, 2), g2 = gain(0.008); chain(s2, b2, g2, p); s2.start(); }
       if (kind === 'gen') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 50; const b = filt('lowpass', 260); L.g = gain(0); chain(o, b, L.g, p); o.start(); L.s = o; }
+      if (kind === 'water') { const s = src(nb), b = filt('bandpass', 700, 0.5), b2 = filt('lowpass', 1800); L.g = gain(0.12); const am = gain(1); chain(s, b, b2, am, L.g, p); s.start(); L.s = s; L.tick = t => { if (Math.random() < 0.2) am.gain.setTargetAtTime(0.6 + Math.random() * 0.6, t, 0.08); }; }
       if (kind === 'rainfall') { const s = src(nb), hp = filt('highpass', 1500); L.g = gain(0.2); chain(s, hp, L.g, p); s.start(); L.s = s; }
       loops.push(L); return L;
     },
@@ -242,6 +243,44 @@ export function makeAudio() {
     screamFar(pos) { A.screech(pos, 0.35); },
     hush() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} },
     duck(v, time = 0.3) { out.gain.setTargetAtTime(v, now(), time); },
+    // ---------- Menschliche Laute (St. Aurel) ----------
+    // Stöhnen: Stimmlippen-Sägezahn durch zwei Vokalformanten, tief und gebrochen
+    groan(pos, vol = 1, pitch = 1) {
+      const t = now(), d = pos ? panner(pos, 1.2) : dest(null), dur = 1.2 + Math.random() * 0.8;
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; const f0 = (92 + Math.random() * 30) * pitch;
+      o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.15, t + dur * 0.3); o.frequency.linearRampToValueAtTime(f0 * 0.75, t + dur);
+      const vib = ctx.createOscillator(), vg = gain(f0 * 0.05); vib.frequency.value = 5 + Math.random() * 3; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + 0.3);
+      const jit = src(nb), jf = filt('lowpass', 30), jg = gain(f0 * 0.15); chain(jit, jf, jg, o.frequency); jit.start(t); jit.stop(t + dur + 0.3);
+      const f1 = filt('bandpass', 560, 5), f2 = filt('bandpass', 950, 7), g = gain(0);
+      f1.frequency.linearRampToValueAtTime(420, t + dur); f2.frequency.linearRampToValueAtTime(760, t + dur);
+      o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(d);
+      env(g, t, 0.25, 0.42 * vol, dur * 0.5, dur * 0.5); o.start(t); o.stop(t + dur + 0.4);
+      burst(d, t, dur, 0.06 * vol, 'bandpass', 1500, 1, { a: 0.2 });
+    },
+    // Flüstern: gefiltertes Rauschen mit silbenartiger Hüllkurve
+    whisper(pos, vol = 1) {
+      const t = now(), d = pos ? panner(pos, 0.7) : dest(null), n = 5 + Math.floor(Math.random() * 6);
+      for (let i = 0; i < n; i++) { const tt = t + i * (0.12 + Math.random() * 0.1); burst(d, tt, 0.09 + Math.random() * 0.08, (0.09 + Math.random() * 0.08) * vol, 'bandpass', 1800 + Math.random() * 3200, 3 + Math.random() * 4, { a: 0.02 }); if (Math.random() < 0.3) burst(d, tt, 0.05, 0.12 * vol, 'highpass', 5500, 1); }
+    },
+    // menschlicher Schrei: hohe Grundfrequenz, Formanten für "a", Verzerrung
+    shriek(pos, vol = 1) {
+      const t = now(), d = pos ? panner(pos, 2) : dest(null), dur = 0.9 + Math.random() * 0.5;
+      for (const [k, dt] of [[1, 0], [1.012, 0.01]]) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; const f0 = (420 + Math.random() * 120) * k;
+        o.frequency.setValueAtTime(f0 * 0.7, t + dt); o.frequency.exponentialRampToValueAtTime(f0, t + dt + 0.12); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + dt + dur);
+        const vib = ctx.createOscillator(), vg = gain(18); vib.frequency.value = 9; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + 0.5);
+        const ds = ctx.createWaveShaper(); ds.curve = dist.curve; const f1 = filt('bandpass', 900, 4), f2 = filt('bandpass', 1500, 5), f3 = filt('bandpass', 2900, 6), g = gain(0);
+        o.connect(ds); ds.connect(f1); ds.connect(f2); ds.connect(f3); f1.connect(g); f2.connect(g); f3.connect(g); g.connect(d);
+        env(g, t + dt, 0.04, 0.28 * vol, dur * 0.5, dur * 0.5); o.start(t + dt); o.stop(t + dur + 0.6);
+      }
+      burst(d, t, dur, 0.18 * vol, 'bandpass', 2500, 1, { a: 0.03 });
+    },
+    // Gitter klappern / Zellentür schwingt
+    bars(pos, vol = 1) { const t = now(), d = panner(pos, 1.5); for (let i = 0; i < 4; i++) { const tt = t + i * 0.07 + Math.random() * 0.03; burst(d, tt, 0.05, 0.4 * vol, 'bandpass', 900 + Math.random() * 400, 4); for (const f of [380, 620, 1010]) tone(d, 'sine', f * (0.95 + Math.random() * 0.1), tt, 0.6, 0.03 * vol); } const o = ctx.createOscillator(); o.type = 'sawtooth'; const b = filt('bandpass', 700, 10), g = gain(0); chain(o, b, g, d); let f = 180; for (let i = 0; i < 30; i++) { f = Math.max(110, Math.min(300, f + (Math.random() - 0.5) * 50)); o.frequency.setValueAtTime(f, t + 0.2 + i * 0.03); } env(g, t + 0.2, 0.05, 0.12 * vol, 0.7, 0.3); o.start(t); o.stop(t + 1.5); },
+    splash(vol = 1, pos) { const t = now(), d = dest(pos); burst(d, t, 0.18, 0.3 * vol, 'bandpass', 900, 0.8, { a: 0.01 }); burst(d, t + 0.03, 0.25, 0.18 * vol, 'highpass', 2200, 0.7); for (let i = 0; i < 3; i++) tone(d, 'sine', 500 + Math.random() * 900, t + 0.04 + Math.random() * 0.15, 0.05, 0.05 * vol, { to: 1600, glide: 0.04 }); },
+    // Glocke der Kapelle
+    bell(pos, vol = 1) { const t = now(), d = pos ? panner(pos, 6) : dest(null); for (const [f, a, l] of [[196, 0.3, 6], [392, 0.18, 4], [466, 0.1, 3.5], [587, 0.08, 3], [784, 0.05, 2.2], [523, 0.07, 3]]) tone(d, 'sine', f, t, l, a * vol, { a: 0.005 }); burst(d, t, 0.06, 0.4 * vol, 'bandpass', 1500, 2); },
+    zap(pos) { const t = now(), d = panner(pos, 1); burst(d, t, 0.25, 0.4, 'highpass', 3500, 0.7); tone(d, 'sawtooth', 60, t, 0.3, 0.1, { lp: 1200 }); },
     stop() {
       A.hush(); out.gain.setTargetAtTime(0, now(), 0.2);
       for (const l of loops.slice()) l.stop();
