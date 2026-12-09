@@ -1,7 +1,7 @@
 // Insel-Party: Brettspiel für 1 bis 4 Spieler (Rest Computer). Würfeln durch Schütteln, Münzen, Sterne, Minispiele.
 import * as THREE from '../../lib/three.module.min.js';
 import { toon, outline } from './creatures.js';
-import { RACERS as CREATURES, makeRacer as makeCreature, racerPortraits } from '../kart-racers.js';
+import { ISLANDERS as CREATURES, makeRacer as makeCreature, racerPortraits } from '../kart-racers.js';
 import { GAMES, runMinigame } from './minigames.js';
 import { createPost, renderWithPost } from '../post.js';
 import { buildMall, MALL_NAME } from './mall.js';

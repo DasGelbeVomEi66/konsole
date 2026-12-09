@@ -24,6 +24,26 @@ export const RACERS = [
     look: { skin: '#c9d2da', shirt: '#19b3a6', pants: '#3a3f4a', eyes: '#6ff6ff', face: 'robot', pose: 'thumb' } },
 ];
 
+// Die Inselabenteurer aus der ersten Insel-Party, neu gebaut in der Grafik der Rennfahrer
+export const ISLANDERS = [
+  { id: 'marla', name: 'Marla', desc: 'Kapitänin mit Kompass', kind: 'kid', kart: 'sport', acc: 'captain', col: { paint: '#2f4f9a', trim: '#f2b705', accent: '#ffffff', rim: '#f2b705', seat: '#2a2d33' },
+    look: { skin: '#f5c9a0', hair: '#d9532b', hairStyle: 'ponytail', bow: '#1f2a4a', shirt: '#f2ead3', jacket: '#2f4f9a', jacketTrim: '#f2b705', pants: '#f2ead3', shoes: '#5a3418', soles: '#3a2414', eyes: '#2e8a5a', face: 'grin', pose: 'fist' } },
+  { id: 'tiko', name: 'Tiko', desc: 'Tiefseetaucher', kind: 'kid', kart: 'buggy', acc: 'diver', col: { paint: '#f4b400', trim: '#c98a2a', accent: '#e5242f', rim: '#c98a2a', seat: '#2a2d33' },
+    look: { skin: '#c98b5c', hair: '#2b1b10', shirt: '#f4b400', pants: '#f4b400', shoes: '#3d4145', soles: '#1d1f24', gloves: '#3d4145', eyes: '#3a2414', face: 'smile', pose: 'thumb' } },
+  { id: 'basil', name: 'Basil', desc: 'Strandkoch', kind: 'kid', kart: 'checker', acc: 'chef', col: { paint: '#ffffff', trim: '#e5242f', accent: '#3d4a5c', rim: '#e5242f', seat: '#3d4a5c' },
+    look: { skin: '#ffe0c4', hair: '#7a5230', shirt: '#ffffff', pants: '#3d4a5c', shoes: '#2a2a2a', soles: '#ffffff', scarf: '#e5242f', eyes: '#4a6aa8', face: 'smile', pose: 'wave' } },
+  { id: 'juna', name: 'Juna', desc: 'Dschungelforscherin', kind: 'kid', kart: 'buggy', acc: 'explorer', col: { paint: '#7a6a3a', trim: '#e8dcb0', accent: '#5a3418', rim: '#e8dcb0', seat: '#3a2414' },
+    look: { skin: '#8a5533', hair: '#2b1b10', shirt: '#c9b27a', pants: '#7a6a3a', shoes: '#5a3418', soles: '#2a1a10', belt: '#5a3418', eyes: '#3a2414', face: 'smirk', pose: 'cross' } },
+  { id: 'bolt', name: 'Bolt', desc: 'Kleiner Inselroboter', kind: 'robot', kart: 'sport', acc: 'bolt', col: { paint: '#3fb8a8', trim: '#f4b400', accent: '#ffffff', rim: '#c9d2da', seat: '#2f3b52' },
+    look: { skin: '#9fd9d0', shirt: '#5fd1c4', pants: '#3d7f86', eyes: '#7dfcff', face: 'robot', pose: 'wave' } },
+  { id: 'nyx', name: 'Nyx', desc: 'Sternenzauberin', kind: 'kid', kart: 'star', acc: 'witch', col: { paint: '#6a3fb5', trim: '#ffd23d', accent: '#ffffff', rim: '#ffd23d', seat: '#2a1a4a' },
+    look: { skin: '#f2d2e8', hair: '#f4f1ff', shirt: '#6a3fb5', pants: '#4b2a85', shoes: '#2a1a4a', soles: '#ffd23d', eyes: '#8a4fd6', face: 'wink', pose: 'peace' } },
+  { id: 'kai', name: 'Kai', desc: 'Wellenreiter', kind: 'kid', kart: 'sport', acc: 'surfer', col: { paint: '#2fc4b2', trim: '#ff7a3d', accent: '#ffffff', rim: '#ffffff', seat: '#1d2a44' },
+    look: { skin: '#e0a878', hair: '#ffd23d', hairStyle: 'spiky', shirt: '#ff7a3d', pants: '#2f8fe8', shoes: '#ffffff', soles: '#2f8fe8', eyes: '#2a6ab8', face: 'grin', pose: 'thumb' } },
+  { id: 'flora', name: 'Flora', desc: 'Gärtnerin mit Blumenkranz', kind: 'kid', kart: 'star', acc: 'flora', col: { paint: '#4caf50', trim: '#ff6fa8', accent: '#fff3c4', rim: '#ff6fa8', seat: '#2a2d33' },
+    look: { skin: '#f5c9a0', hair: '#8a4b2a', shirt: '#fff3c4', pants: '#4caf50', overall: true, shoes: '#7a4f2a', soles: '#3a2414', eyes: '#3a8a3a', face: 'smile', pose: 'wave' } },
+];
+
 // ---------- Materialien ----------
 // Feine Normalenkarte (Stoff, Gummi, Lack-Orangenhaut)
 const nmCache = {};
@@ -306,6 +326,7 @@ export function makeRacer(def) {
   }
   if (def.kind !== 'kid' && def.kind !== 'robot' && def.kind !== 'dino' && L.scarf == null && def.kind === 'fox') {} // Platzhalter für spätere Accessoires
 
+  if (def.acc) islanderGear(def, P, head, neck, R, L, torso, body);
   // Posen
   const [aL, aR] = P.arms, [lL, lR] = P.legs;
   P.drive = (t, steer = 0, mood = 0) => {
@@ -344,6 +365,100 @@ export function makeRacer(def) {
     if (P.bulb) P.bulb.material.emissiveIntensity = 1.8 + Math.sin(t * 6) * 0.8;
   };
   return P;
+}
+
+// Ausrüstung der Inselabenteurer: Hüte, Helme, Werkzeug (Kopf hat Radius R, Gesicht zeigt nach +z)
+function islanderGear(def, P, head, neck, R, L, torso, body) {
+  const hr = (m, x, y, z) => { m.position.set(x, y, z); head.add(m); return m; };
+  const gold = mat('#f2b705', { m: 0.9, r: 0.25 }), brass = mat('#c98a2a', { m: 0.95, r: 0.22 });
+  const handR = P.arms[1].hand;
+  switch (def.acc) {
+    case 'captain': {
+      const felt = cloth('#1f2a4a');
+      const brim = hr(CY(R * 1.32, R * 1.32, R * 0.07, felt, 3), 0, R * 0.78, -R * 0.04); brim.rotation.y = Math.PI; brim.scale.set(1, 1, 0.92);
+      const crown = hr(CY(R * 0.66, R * 0.82, R * 0.62, felt, 32), 0, R * 1.1, -R * 0.04);
+      hr(CY(R * 0.84, R * 0.84, R * 0.11, gold, 32), 0, R * 0.86, -R * 0.04);
+      const badge = hr(S(R * 0.12, gold), 0, R * 1.1, R * 0.7); badge.scale.z = 0.4;
+      const feather = hr(CO(R * 0.12, R * 1.25, mat('#ffffff', { r: 0.7, sheen: 0.6 }), 12), R * 0.62, R * 1.45, -R * 0.2); feather.rotation.set(-0.3, 0, -0.7);
+      for (let i = 0; i < 3; i++) { const b = S(0.045, gold); b.position.set(0.11, 0.18 - i * 0.16, 0.33); torso.add(b); }
+      const comp = CY(0.09, 0.09, 0.035, brass); comp.rotation.x = Math.PI / 2; comp.position.set(0, -0.1, 0.06); handR.add(comp);
+      const glass = CY(0.075, 0.075, 0.005, mat('#e8f4ff', { r: 0.05, cc: 1 })); glass.rotation.x = Math.PI / 2; glass.position.set(0, -0.1, 0.08); handR.add(glass);
+      break;
+    }
+    case 'diver': {
+      hr(new THREE.Mesh(new THREE.SphereGeometry(R * 1.42, 40, 28), new THREE.MeshPhysicalMaterial({ color: '#d8f2ff', transmission: 0.6, transparent: true, opacity: 0.28, roughness: 0.03, clearcoat: 1, depthWrite: false })), 0, 0, 0);
+      const ring = hr(TO(R * 0.95, R * 0.13, brass), 0, 0, R * 1.0); ring.scale.set(1, 1, 0.6);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, bolt = S(R * 0.06, brass); bolt.position.set(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95, R * 1.08); head.add(bolt); }
+      const collar = CY(0.5, 0.56, 0.2, brass, 32); collar.position.y = 0.36; torso.add(collar);
+      for (const sx of [-1, 1]) { const tank = C(0.15, 0.48, mat('#e5242f', { r: 0.3, m: 0.4, cc: 0.8 })); tank.position.set(sx * 0.15, 0.02, -0.4); torso.add(tank); const vt = CY(0.04, 0.04, 0.12, brass); vt.position.set(sx * 0.15, 0.42, -0.4); torso.add(vt); }
+      const hose = TO(0.28, 0.03, mat('#2a2d33', { r: 0.5 }), Math.PI); hose.position.set(0.25, 0.35, -0.2); hose.rotation.set(0, Math.PI / 2, 0.4); torso.add(hose);
+      break;
+    }
+    case 'chef': {
+      const white = cloth('#ffffff');
+      hr(CY(R * 0.78, R * 0.82, R * 0.42, white, 32), 0, R * 0.95, -R * 0.05);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; hr(S(R * 0.42, white), Math.cos(a) * R * 0.42, R * 1.45, Math.sin(a) * R * 0.42 - R * 0.05); }
+      hr(S(R * 0.5, white), 0, R * 1.6, -R * 0.05);
+      const gl = mat('#2a2a2a', { m: 0.7, r: 0.3 });
+      for (const sx of [-1, 1]) { const r2 = hr(TO(R * 0.2, R * 0.03, gl), sx * R * 0.38, -R * 0.06, R * 1.02); r2.scale.set(1, 0.85, 1); }
+      hr(C(R * 0.02, R * 0.14, gl), 0, -R * 0.04, R * 1.04).rotation.z = Math.PI / 2;
+      for (let i = 0; i < 2; i++) { const b = S(0.045, mat('#3d4a5c', { r: 0.4 })); b.position.set(0.12, 0.12 - i * 0.18, 0.34); torso.add(b); }
+      const ladle = new THREE.Group(); ladle.position.set(0, -0.12, 0.05); handR.add(ladle); const stick = CY(0.02, 0.02, 0.6, mat('#7a4f2a', { r: 0.6 })); stick.position.y = -0.2; ladle.add(stick); const cup = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10, 0, TAU, Math.PI / 2, Math.PI / 2), mat('#c9d2da', { m: 1, r: 0.2, ds: true })); cup.position.y = -0.5; ladle.add(cup);
+      break;
+    }
+    case 'explorer': {
+      const hm = mat(L.hair, { r: 0.38, sheen: 0.5, rim: 0.6 });
+      for (const sx of [-1, 1]) hr(S(R * 0.36, hm), sx * R * 0.95, -R * 0.35, -R * 0.25);
+      const kh = cloth('#e8dcb0');
+      hr(new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 36, 18, 0, TAU, 0, Math.PI / 2), kh), 0, R * 0.42, -R * 0.02).castShadow = true;
+      hr(CY(R * 1.55, R * 1.55, R * 0.06, kh, 40), 0, R * 0.44, -R * 0.02);
+      hr(CY(R * 1.13, R * 1.13, R * 0.13, cloth('#7a5a2a'), 36), 0, R * 0.52, -R * 0.02);
+      const bino = new THREE.Group(); for (const sx of [-1, 1]) { const c2 = CY(0.07, 0.08, 0.2, mat('#2a2a2a', { r: 0.4, m: 0.3 })); c2.rotation.x = Math.PI / 2; c2.position.x = sx * 0.09; bino.add(c2); const lens = CY(0.06, 0.06, 0.01, mat('#5fd6ff', { r: 0.05, cc: 1 })); lens.rotation.x = Math.PI / 2; lens.position.set(sx * 0.09, 0, 0.105); bino.add(lens); }
+      bino.position.set(0, 0.0, 0.36); torso.add(bino); const strap = TO(0.3, 0.015, mat('#5a3418', { r: 0.7 })); strap.rotation.x = Math.PI / 2 + 0.3; strap.position.set(0, 0.18, 0.05); torso.add(strap);
+      break;
+    }
+    case 'bolt': {
+      const panel = rbox(0.36, 0.22, 0.04, 0.02, plastic('#f4b400')); panel.position.set(0, 0.12, 0.3); torso.add(panel);
+      for (let i = 0; i < 3; i++) { const l = S(0.03, mat(['#ff5f5f', '#7dfcff', '#9fff7a'][i], { e: 2 })); l.position.set(-0.1 + i * 0.1, 0.12, 0.33); torso.add(l); }
+      break;
+    }
+    case 'witch': {
+      const hm = mat(L.hair, { r: 0.35, sheen: 0.6, an: 0.7, rim: 0.6 });
+      for (const sx of [-1, 1]) { const lk = C(R * 0.2, R * 1.0, hm); lk.position.set(sx * R * 0.85, -R * 0.75, -R * 0.15); lk.rotation.z = sx * 0.12; head.add(lk); }
+      const back = C(R * 0.6, R * 0.9, hm); back.position.set(0, -R * 0.75, -R * 0.55); head.add(back);
+      const felt = cloth('#4b2a85');
+      hr(CY(R * 1.6, R * 1.6, R * 0.06, felt, 40), 0, R * 0.68, 0);
+      const cone = new THREE.ConeGeometry(R * 0.85, R * 2.2, 32, 10); cone.translate(0, R * 1.1, 0); const pa = cone.attributes.position; for (let i = 0; i < pa.count; i++) { const t = pa.getY(i) / (R * 2.2); pa.setX(i, pa.getX(i) + t * t * R * 0.7); } cone.computeVertexNormals();
+      hr(sh(new THREE.Mesh(cone, cloth('#6a3fb5'))), 0, R * 0.7, 0);
+      hr(CY(R * 0.87, R * 0.87, R * 0.16, gold, 32), 0, R * 0.8, 0);
+      const starM = mat('#ffd23d', { e: 1.2 }); for (const [x, y, z] of [[0.2, 1.3, 0.6], [-0.35, 1.6, 0.4], [0.5, 2.0, 0.2]]) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(R * 0.11), starM); st.position.set(x * R, y * R, z * R); head.add(st); }
+      const wand = CY(0.022, 0.028, 0.6, mat('#5a3418', { r: 0.5 })); wand.position.set(0, -0.2, 0.06); wand.rotation.x = 0.4; handR.add(wand);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), mat('#fff2a0', { e: 2.5 })); tip.position.set(0, -0.47, 0.18); handR.add(tip); P.bulb = tip;
+      break;
+    }
+    case 'surfer': {
+      const gl = mat('#1a1a2a', { r: 0.1, m: 0.6, cc: 1 });
+      for (const sx of [-1, 1]) { const l = hr(CY(R * 0.22, R * 0.22, R * 0.04, gl, 24), sx * R * 0.37, -R * 0.02, R * 1.0); l.rotation.x = Math.PI / 2; }
+      hr(C(R * 0.025, R * 0.15, gl), 0, R * 0.04, R * 1.04).rotation.z = Math.PI / 2;
+      for (const sx of [-1, 1]) { const arm = hr(C(R * 0.02, R * 0.7, gl), sx * R * 0.82, -R * 0.0, R * 0.55); arm.rotation.x = Math.PI / 2; }
+      const flM = mat('#ffe14d', { r: 0.6 }); for (const [x, y] of [[-0.17, 0.12], [0.15, -0.06], [0.2, 0.2], [-0.12, -0.16]]) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.055, 5), flM); f.position.set(x, y, 0.31); torso.add(f); }
+      const board = sh(new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.5, 8, 18), plastic('#2fc4b2'))); board.scale.z = 0.14; board.position.set(0, 0.2, -0.45); board.rotation.z = 0.3; torso.add(board);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.3), plastic('#ffffff')); board.add(stripe);
+      break;
+    }
+    case 'flora': {
+      const hm = mat(L.hair, { r: 0.38, sheen: 0.5, an: 0.7, rim: 0.6 });
+      for (const sx of [-1, 1]) { let y = -R * 0.3, z = -R * 0.3; for (let i = 0; i < 6; i++) { const b = S(R * (0.17 - i * 0.012), hm, 16, 12); b.position.set(sx * R * 0.82, y, z); head.add(b); y -= R * 0.16; z += R * 0.02; } const tie = S(R * 0.09, mat('#ff6fa8', { r: 0.5 })); tie.position.set(sx * R * 0.82, y, z); head.add(tie); }
+      const cols = ['#ff6fa8', '#ffe14d', '#ffffff', '#b98bff', '#ff8a3d'];
+      for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = Math.sin(a) * R * 1.08, z = Math.cos(a) * R * 1.08 - R * 0.06, y = R * 0.5;
+        const fl = new THREE.Group(); fl.position.set(x, y, z); fl.lookAt(new THREE.Vector3(x * 2, y + R, z * 2)); head.add(fl);
+        for (let k = 0; k < 5; k++) { const pt = S(R * 0.1, mat(cols[i % 5], { r: 0.6, sheen: 0.4 }), 10, 8); pt.scale.set(1, 0.4, 1.4); const b2 = k / 5 * TAU; pt.position.set(Math.cos(b2) * R * 0.11, 0, Math.sin(b2) * R * 0.11); pt.rotation.y = -b2; fl.add(pt); }
+        const ctr = S(R * 0.07, mat('#ffd23d', { r: 0.5 }), 10, 8); ctr.position.y = R * 0.02; fl.add(ctr);
+        const leaf = S(R * 0.06, mat('#3a8a3a', { r: 0.6 }), 10, 8); leaf.scale.set(0.6, 0.3, 1.6); leaf.position.set(R * 0.1, -R * 0.02, R * 0.08); fl.add(leaf); }
+      const can = new THREE.Group(); can.position.set(0, -0.15, 0.08); handR.add(can); const body2 = CY(0.1, 0.12, 0.22, mat('#4caf50', { m: 0.6, r: 0.35 })); can.add(body2); const sp = CY(0.02, 0.03, 0.3, mat('#4caf50', { m: 0.6, r: 0.35 })); sp.position.set(0, 0.05, 0.18); sp.rotation.x = 1.1; can.add(sp);
+      break;
+    }
+  }
 }
 
 function buildHair(head, R, L) {
@@ -473,8 +588,9 @@ export function makeKartBody(def, body) {
 // Porträts: Figur vor ihrem Kart, einmal gerendert
 const portraitCaches = {};
 export function racerPortraits(list, mode = 'kart') {
-  if (portraitCaches[mode]) return portraitCaches[mode];
-  const portraitCache = portraitCaches[mode] = {};
+  const ck = mode + ':' + list.map(d => d.id).join(',');
+  if (portraitCaches[ck]) return portraitCaches[ck];
+  const portraitCache = portraitCaches[ck] = {};
   try {
     const cv = document.createElement('canvas'); cv.width = cv.height = 400;
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
